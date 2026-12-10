@@ -466,41 +466,94 @@
                 </div>
 
             </div>
-
+            
+    
 
             <!-- WEBSITE RECORD TABLE -->
-            <div class="table-box">
 
-                <h2 id="websiteTableTitle">MPOSPORT Records</h2>
+  <!-- ADD MEMBER FORM INSIDE WEBSITE DETAILS -->          
+      
+<div class="table-box">
 
-                <input
-                    type="text"
-                    id="websiteSearch"
-                    placeholder="Search records..."
-                >
+    <h2 id="websiteTableTitle">Website Records</h2>
 
-                <div class="table-container">
+    <!-- MEMBER INPUT FORM -->
+    <form id="websiteMemberForm" class="website-member-form">
 
-                    <table>
+        <input
+            type="text"
+            id="memberFullName"
+            placeholder="Full Name"
+            required
+        >
 
-                        <thead>
-                            <tr>
-                                <th>No.</th>
-                                <th>Date</th>
-                                <th>Account Number</th>
-                                <th>Full Name</th>
-                                <th>Reason / Remarks</th>
-                            </tr>
-                        </thead>
+        <input
+            type="text"
+            id="memberAccountNumber"
+            placeholder="Account Number"
+            required
+        >
 
-                        <tbody id="websiteRecordTable"></tbody>
+        <input
+            type="text"
+            id="memberStickernumber"
+            placeholder="Sticker No"
+            required
+        >
 
-                    </table>
 
-                </div>
+        <input
+            type="text"
+            id="memberBank"
+            placeholder="Bank"
+            required
+        >
 
-            </div>
+        <input
+            type="tel"
+            id="memberPhone"
+            placeholder="No HP / Phone Number"
+            required
+        >
+        
+        
+        <button type="submit" class="primary-btn">
+            + Add Member
+        </button>
 
+    </form>
+
+    <!-- SEARCH -->
+    <input
+        type="text"
+        id="websiteSearch"
+        placeholder="Search records..."
+    >
+
+    
+<!-- MEMBER TABLE -->
+<div class="table-container">
+
+    <table id="websiteMemberTable">
+
+        <thead>
+            <tr>
+                <th>STICKER NO</th>
+                <th>BANK</th>
+                <th>ACCOUNT NAME</th>
+                <th>ACCOUNT NUMBER</th>
+                <th>NO HP</th>
+                <th>ACTION</th>
+            </tr>
+        </thead>
+
+        <tbody id="websiteRecordTable"></tbody>
+
+    </table>
+
+</div>
+
+</div>
 
             <button class="primary-btn"
                     type="button"
@@ -551,7 +604,7 @@
                     <!-- ACCOUNT NUMBER -->
                     <input
                         type="text"
-                        id="Account Number"
+                        id="accountNumber"
                         placeholder="Account Number"
                         required
                     >
@@ -596,7 +649,7 @@
                     <!-- REASON -->
                     <input
                         type="text"
-                        id="Reason / Remarks"
+                        id="reason"
                         placeholder="Reason / Remarks"
                     >
 
@@ -678,7 +731,10 @@
 
 
     <!-- LOAD JAVASCRIPT ONCE -->
-    <script src="script.js"></script>
+    <script src="data.js"></script>
+<script src="script.js"></script>
+<script src="bank-boxes.js"></script>
+
 
 </body>
 </html>

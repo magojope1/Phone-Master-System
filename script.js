@@ -1,11 +1,16 @@
-// ======================================
-// PHONE MASTER SYSTEM - COMPLETE SCRIPT
-// ======================================
+// =============================================
+// PHONE MASTER SYSTEM - CLEANED SCRIPT
+// Replaces your old script.js completely.
+// =============================================
 
+const $ = id => document.getElementById(id);
 
-// ======================================
-// 1. ADMIN USERS / LOGIN SYSTEM
-// ======================================
+// =============================================
+// 1. LOGIN
+// NOTE: This is NOT real security. Anyone can read these
+// passwords in the browser. Change them, and move login to
+// a server when you can.
+// =============================================
 
 const adminUsers = [
     { username: "jron", password: "789789" },
@@ -13,113 +18,56 @@ const adminUsers = [
     { username: "russ", password: "789789" }
 ];
 
-const loginForm = document.getElementById("loginForm");
-const loginPage = document.getElementById("loginPage");
+const loginForm = $("loginForm");
+const loginPage = $("loginPage");
 const appContainer = document.querySelector(".app-container");
-
-const loginError = document.getElementById("loginError");
+const loginError = $("loginError");
 
 function showLogin() {
-    if (loginPage) {
-        loginPage.style.display = "flex";
-    }
-
-    if (appContainer) {
-        appContainer.style.display = "none";
-    }
+    if (loginPage) loginPage.style.display = "flex";
+    if (appContainer) appContainer.style.display = "none";
 }
 
 function showApp() {
-    if (loginPage) {
-        loginPage.style.display = "none";
-    }
-
-    if (appContainer) {
-        appContainer.style.display = "block";
-    }
+    if (loginPage) loginPage.style.display = "none";
+    if (appContainer) appContainer.style.display = "block";
 }
 
-// SHOW LOGIN
-loginPage.classList.add("show-login");
-appContainer.classList.remove("show-app");
-
-// SHOW APPLICATION AFTER LOGIN
-loginPage.classList.remove("show-login");
-appContainer.classList.add("show-app");
-
-// LOGOUT
-appContainer.classList.remove("show-app");
-loginPage.classList.add("show-login");
-
-// LOGIN
 if (loginForm) {
-    loginForm.addEventListener("submit", function(event) {
+    loginForm.addEventListener("submit", function (event) {
         event.preventDefault();
 
-        const username = document
-            .getElementById("loginUsername")
-            .value.trim();
+        const username = ($("loginUsername")?.value || "").trim();
+        const password = $("loginPassword")?.value || "";
 
-        const password = document
-            .getElementById("loginPassword")
-            .value;
-
-        const validUser = adminUsers.find(user =>
-            user.username === username &&
-            user.password === password
+        const validUser = adminUsers.find(
+            user => user.username === username && user.password === password
         );
 
         if (validUser) {
-            sessionStorage.setItem(
-                "phoneMasterLogin",
-                "true"
-            );
-
-            if (loginError) {
-                loginError.textContent = "";
-            }
-
+            sessionStorage.setItem("phoneMasterLogin", "true");
+            if (loginError) loginError.textContent = "";
             showApp();
-
             displayRecords();
-
             showPage("home");
-        } else {
-            if (loginError) {
-                loginError.textContent =
-                    "Invalid username or password!";
-            }
+        } else if (loginError) {
+            loginError.textContent = "Invalid username or password!";
         }
     });
 }
 
-
-// LOGOUT
 function logout() {
-    if (!confirm("Are you sure you want to logout?")) {
-        return;
-    }
+    if (!confirm("Are you sure you want to logout?")) return;
 
     sessionStorage.removeItem("phoneMasterLogin");
-
     showLogin();
 
-    if (loginForm) {
-        loginForm.reset();
-    }
-
-    if (loginError) {
-        loginError.textContent = "";
-    }
+    if (loginForm) loginForm.reset();
+    if (loginError) loginError.textContent = "";
 }
 
-
-// CHECK LOGIN SESSION
 function checkLogin() {
-    const loggedIn =
-        sessionStorage.getItem("phoneMasterLogin") === "true";
-
-    if (loggedIn) {
+    if (sessionStorage.getItem("phoneMasterLogin") === "true") {
         showApp();
         displayRecords();
         showPage("home");
@@ -128,168 +76,344 @@ function checkLogin() {
     }
 }
 
-window.addEventListener("DOMContentLoaded", checkLogin);
 
+// =============================================
+// 2. HELPERS (storage, ids, messages)
+// =============================================
 
-// ======================================
-// 2. LOAD AND SAVE RECORDS
-// ======================================
-
-let records = [];
-
-try {
-    records = JSON.parse(
-        localStorage.getItem("masterList")
-    ) || [];
-
-    if (!Array.isArray(records)) {
-        records = [];
+function loadList(key) {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        console.error("Unable to load " + key, error);
+        return [];
     }
-} catch (error) {
-    console.error("Unable to load records:", error);
-    records = [];
 }
 
-function saveData() {
+function saveList(key, list) {
     try {
-        localStorage.setItem(
-            "masterList",
-            JSON.stringify(records)
-        );
-
+        localStorage.setItem(key, JSON.stringify(list));
         return true;
-
     } catch (error) {
-        alert("Unable to save records. Check your browser storage.");
-
         console.error(error);
-
+        alert("Unable to save. Check your browser storage.");
         return false;
     }
 }
 
+function makeId() {
+    return (window.crypto && typeof window.crypto.randomUUID === "function")
+        ? window.crypto.randomUUID()
+        : "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+}
 
-// ======================================
-// 3. HTML ELEMENTS
-// ======================================
+// Small message at the bottom of the screen (replaces alert popups)
+function showToast(message) {
+    let toast = $("toast");
 
-const recordForm = document.getElementById("recordForm");
-const recordTable = document.getElementById("recordTable");
-const searchInput = document.getElementById("search");
-
-const websites = [
-    "MPOSPORT",
-    "QQDEWA",
-    "QQSLOT",
-    "MPO222",
-    "UFO",
-    "MPO777",
-    "BRANI777",
-    "MPOFUN",
-    "INDOSLOT",
-    "QQ998",
-    "MPO888",
-    "88PULSA",
-    "NEKATWIN",
-    "MACANTOGEL",
-    "SEPUHPLAY",
-    "PERKISWIN",
-    "MPOFAFA",
-    "MASTERPOKER",
-    "99DEWA"
-];
-
-
-// ======================================
-// 4. PAGE NAVIGATION
-// ======================================
-
-function showPage(pageId) {
-    const pages = document.querySelectorAll(".page-view");
-
-    pages.forEach(page => {
-        page.classList.remove("active");
-    });
-
-    const selectedPage = document.getElementById(pageId);
-
-    if (selectedPage) {
-        selectedPage.classList.add("active");
+    if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "toast";
+        toast.setAttribute("role", "status");
+        Object.assign(toast.style, {
+            position: "fixed",
+            bottom: "24px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            background: "#087a32",
+            color: "#fff",
+            padding: "12px 22px",
+            borderRadius: "8px",
+            fontWeight: "bold",
+            zIndex: "9999",
+            opacity: "0",
+            transition: "opacity .3s",
+            pointerEvents: "none"
+        });
+        document.body.appendChild(toast);
     }
 
-    // Update navigation buttons
-    document.querySelectorAll(".nav-btn").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.page === pageId
-        );
-    });
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+    toast.textContent = message;
+    toast.style.opacity = "1";
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => { toast.style.opacity = "0"; }, 2200);
 }
 
 
-// NAVIGATION BUTTONS
-document.querySelectorAll(".nav-btn").forEach(button => {
-    button.addEventListener("click", function() {
-        const page = this.dataset.page;
+// =============================================
+// 3. DATA
+// =============================================
 
-        if (page) {
-            showPage(page);
+const websites = [
+    "MPOSPORT", "QQDEWA", "QQSLOT", "MPO222", "UFO", "MPO777",
+    "BRANI777", "MPOFUN", "INDOSLOT", "QQ998", "MPO888", "88PULSA",
+    "NEKATWIN", "MACANTOGEL", "SEPUHPLAY", "PERKISWIN", "MPOFAFA",
+    "MASTERPOKER", "99DEWA"
+];
+
+let currentWebsite = "";
+let editingMemberId = null;
+
+// Main records (Website List page)
+let records = loadList("masterList");
+
+
+ // =============================================
+ // PRELOADED MEMBER RECORDS - FIXED
+ // =============================================
+
+const initialMemberRecords = {
+
+  
+MPOSPORT: [
+        
+],
+    QQDEWA: [
+         
+        // Add QQDEWA records here
+    ],
+
+    QQSLOT: [
+        // Add QQSLOT records here
+    ],
+
+    MPO222: [],
+    UFO: [],
+    MPO777: [],
+    BRANI777: [],
+    MPOFUN: [],
+    INDOSLOT: [],
+    QQ998: [],
+    MPO888: [],
+    "88PULSA": [],
+    NEKATWIN: [],
+    MACANTOGEL: [],
+    SEPUHPLAY: [],
+    PERKISWIN: [],
+    MPOFAFA: [],
+    MASTERPOKER: [],
+    "99DEWA": []
+};
+
+
+// =============================================
+// LOAD AND MERGE CODE RECORDS WITH SAVED RECORDS
+// =============================================
+
+const memberLists = {};
+
+websites.forEach(site => {
+
+    const storageKey = site + "Members";
+    const markerKey = site + "Members_codeSeed_v2";
+    let list = [];
+
+    // Load existing records
+    if (localStorage.getItem(storageKey) !== null) {
+
+        list = loadList(storageKey);
+
+    } else if (
+        site === "MPOSPORT" &&
+        localStorage.getItem("mposportMembers") !== null
+    ) {
+
+        list = loadList("mposportMembers");
+
+    }
+
+    // Remember which code records were already imported
+    let importedIds = [];
+
+    try {
+        importedIds = JSON.parse(
+            localStorage.getItem(markerKey) || "[]"
+        );
+    } catch (error) {
+        importedIds = [];
+    }
+
+    if (!Array.isArray(importedIds)) {
+        importedIds = [];
+    }
+
+    // Import new records from JavaScript
+    const codeRecords = initialMemberRecords[site] || [];
+
+    codeRecords.forEach((member, index) => {
+
+       const seedId = "code-" + site + "-" + member.Banksite + "-" + member.AccountNumber;
+
+        if (importedIds.includes(seedId)) {
+    const saved = list.find(item => item.id === seedId);
+    if (saved && member.StickerNo && !saved.StickerNo) {
+        saved.StickerNo = member.StickerNo;
+    }
+    return;
+}
+
+        // Avoid importing an existing identical record
+        const alreadyExists = list.some(existing =>
+            existing.StickerNo === member.StickerNo &&
+            existing.name === member.name &&
+            existing.AccountNumber === member.AccountNumber &&
+            existing.Banksite === member.Banksite &&
+            existing.PhoneNumber === member.PhoneNumber
+        );
+
+        if (!alreadyExists) {
+
+            list.push({
+                ...member,
+                id: seedId,
+                Website: site
+            });
+
         }
+
+        importedIds.push(seedId);
+
     });
+
+    // Save merged records
+    if (saveList(storageKey, list)) {
+
+        localStorage.setItem(
+            markerKey,
+            JSON.stringify(importedIds)
+        );
+
+    }
+
+    memberLists[site] = list;
+
 });
 
 
-// BACK TO DASHBOARD
+// =============================================
+// STORAGE FUNCTIONS
+// =============================================
+
+function saveData() {
+    return saveList("masterList", records);
+}
+
+function saveWebsiteMembers(site) {
+    return saveList(site + "Members", memberLists[site]);
+}
+
+function getCurrentWebsiteMembers() {
+    return memberLists[currentWebsite] || [];
+}
+
+
+
+// =============================================
+// 4. PAGE NAVIGATION
+// =============================================
+
+function showPage(pageId) {
+    document.querySelectorAll(".page-view").forEach(page => {
+        page.classList.remove("active");
+    });
+
+    const target = $(pageId);
+    if (target) target.classList.add("active");
+
+    document.querySelectorAll(".nav-btn").forEach(button => {
+        button.classList.toggle("active", button.dataset.page === pageId);
+    });
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+document.querySelectorAll(".nav-btn").forEach(button => {
+    button.addEventListener("click", function () {
+        if (this.dataset.page) showPage(this.dataset.page);
+    });
+});
+
 function backToDashboard() {
     showPage("dashboard");
 }
 
 
-// ======================================
-// 5. DISPLAY MAIN RECORDS
-// ======================================
+// =============================================
+// 5. DASHBOARD COUNTS
+// =============================================
+
+function updateDashboard() {
+    const totalElement = $("total");
+
+    const totalMembers = websites.reduce(
+        (sum, site) => sum + memberLists[site].length, 0
+    );
+
+    if (totalElement) totalElement.textContent = totalMembers;
+
+    websites.forEach(site => {
+        const element = $(site);
+        if (element) element.textContent = memberLists[site].length;
+    });
+}
+
+
+// =============================================
+// 6. MAIN RECORDS (Website List page)
+// =============================================
+
+const recordForm = $("recordForm");
+const recordTable = $("recordTable");
+const searchInput = $("search");
+
+function makeActionButtons(onEdit, onDelete) {
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "edit-btn";
+    editButton.textContent = "✏️ Edit";
+    editButton.addEventListener("click", onEdit);
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "delete-btn";
+    deleteButton.textContent = "🗑 Delete";
+    deleteButton.addEventListener("click", onDelete);
+
+    return [editButton, deleteButton];
+}
 
 function displayRecords() {
     if (!recordTable) return;
 
     recordTable.innerHTML = "";
 
-    const searchValue = searchInput
-        ? searchInput.value.toLowerCase().trim()
-        : "";
+    const searchValue = (searchInput?.value || "").toLowerCase().trim();
 
-    const filteredRecords = records.filter(record => {
-        return (
-            (record.name || "").toLowerCase().includes(searchValue) ||
-            (record.AccountNumber || "").toLowerCase().includes(searchValue) ||
-            (record.Website || "").toLowerCase().includes(searchValue) ||
-            (record.Reason || "").toLowerCase().includes(searchValue) ||
-            (record.date || "").toLowerCase().includes(searchValue) ||
-            (record.Banksite || "").toLowerCase().includes(searchValue)
-        );
-    });
+    const filtered = records.filter(record =>
+        [
+            record.name,
+            record.AccountNumber,
+            record.Website,
+            record.Reason,
+            record.date,
+            record.Banksite
+        ].some(value =>
+            (value || "").toString().toLowerCase().includes(searchValue)
+        )
+    );
 
-    if (filteredRecords.length === 0) {
-        recordTable.innerHTML = `
-            <tr>
-                <td colspan="8">No records found.</td>
-            </tr>
-        `;
-
+    if (filtered.length === 0) {
+        recordTable.innerHTML =
+            '<tr><td colspan="8">No records found.</td></tr>';
         updateDashboard();
         return;
     }
 
-    filteredRecords.forEach((record, index) => {
-
+    filtered.forEach((record, index) => {
         const row = recordTable.insertRow();
 
-        const values = [
+        [
             index + 1,
             record.date || "",
             record.AccountNumber || "",
@@ -297,113 +421,43 @@ function displayRecords() {
             record.Website || "",
             record.Reason || "",
             record.Banksite || ""
-        ];
-
-        values.forEach(value => {
-            const cell = row.insertCell();
-
-            cell.textContent = value;
+        ].forEach(value => {
+            row.insertCell().textContent = value;
         });
 
-        const actionCell = row.insertCell();
-
-        // EDIT BUTTON
-        const editButton = document.createElement("button");
-
-        editButton.textContent = "✏️ Edit";
-        editButton.type = "button";
-        editButton.className = "edit-btn";
-
-        editButton.addEventListener("click", function() {
-            editRecord(record.id);
-        });
-
-        // DELETE BUTTON
-        const deleteButton = document.createElement("button");
-
-        deleteButton.textContent = "🗑 Delete";
-        deleteButton.type = "button";
-        deleteButton.className = "delete-btn";
-
-        deleteButton.addEventListener("click", function() {
-            deleteRecord(record.id);
-        });
-
-        actionCell.append(editButton, deleteButton);
+        row.insertCell().append(
+            ...makeActionButtons(
+                () => editRecord(record.id),
+                () => deleteRecord(record.id)
+            )
+        );
     });
 
     updateDashboard();
 }
 
-
-// ======================================
-// 6. UPDATE DASHBOARD COUNTS
-// ======================================
-
-function updateDashboard() {
-
-    const totalElement = document.getElementById("total");
-
-    if (totalElement) {
-        totalElement.textContent = records.length;
-    }
-
-    websites.forEach(website => {
-
-        const element = document.getElementById(website);
-
-        if (element) {
-
-            const count = records.filter(record =>
-                record.Website === website
-            ).length;
-
-            element.textContent = count;
-        }
-    });
+function resetRecordForm() {
+    if (recordForm) recordForm.reset();
+    if ($("editId")) $("editId").value = "";
+    if ($("saveButton")) $("saveButton").textContent = "+ Add Record";
 }
 
-
-// ======================================
-// 7. ADD / UPDATE RECORD
-// ======================================
-
 if (recordForm) {
-
-    recordForm.addEventListener("submit", function(event) {
-
+    recordForm.addEventListener("submit", function (event) {
         event.preventDefault();
 
-        const editId = document.getElementById("editId").value;
+        const editId = $("editId")?.value || "";
 
         const record = {
-
-            id: editId || (
-                window.crypto && window.crypto.randomUUID
-                    ? window.crypto.randomUUID()
-                    : Date.now().toString()
-            ),
-
-            name: document.getElementById("name").value.trim(),
-
-            date: document.getElementById("recordDate").value,
-
-            AccountNumber: document
-                .getElementById("Account Number")
-                .value.trim(),
-
-            Website: document.getElementById("Website").value,
-
-            Reason: document
-                .getElementById("Reason / Remarks")
-                .value.trim(),
-
-            Banksite: document
-                .getElementById("Banksite")
-                .value.trim()
+            id: editId || makeId(),
+            name: ($("name")?.value || "").trim(),
+            date: $("recordDate")?.value || "",
+            AccountNumber: ($("accountNumber")?.value || "").trim(),
+            Website: $("Website")?.value || "",
+            Reason: ($("reason")?.value || "").trim(),
+            Banksite: ($("Banksite")?.value || "").trim()
         };
 
-        // VALIDATION
         if (
             !record.name ||
             !record.date ||
@@ -415,299 +469,369 @@ if (recordForm) {
             return;
         }
 
-        // UPDATE RECORD
-        if (editId) {
+        const backup = records.slice();
 
+        if (editId) {
             const index = records.findIndex(
-                item => item.id === editId
+                item => String(item.id) === String(editId)
             );
 
             if (index !== -1) {
                 records[index] = record;
+            } else {
+                records.push(record);
             }
-
         } else {
-
-            // ADD NEW RECORD
             records.push(record);
         }
 
-        // SAVE
         if (!saveData()) {
+            records = backup;
             return;
         }
 
-        recordForm.reset();
-
-        document.getElementById("editId").value = "";
-
-        const saveButton = document.getElementById("saveButton");
-
-        if (saveButton) {
-            saveButton.textContent = "+ Add Record";
-        }
-
+        resetRecordForm();
         displayRecords();
-
         displayWebsiteRecords();
-
-        alert(
-            editId
-                ? "Record updated successfully!"
-                : "Record added successfully!"
-        );
+        showToast(editId ? "Record updated" : "Record added");
     });
 }
 
-
-// ======================================
-// 8. EDIT RECORD
-// ======================================
-
 function editRecord(id) {
-
-    const record = records.find(item => item.id === id);
+    const record = records.find(item => String(item.id) === String(id));
 
     if (!record) {
         alert("Record not found.");
         return;
     }
 
-    document.getElementById("editId").value = record.id;
+    const fieldValues = {
+        editId: record.id,
+        name: record.name || "",
+        recordDate: record.date || "",
+        accountNumber: record.AccountNumber || "",
+        Website: record.Website || "",
+        reason: record.Reason || "",
+        Banksite: record.Banksite || ""
+    };
 
-    document.getElementById("name").value =
-        record.name || "";
+    Object.entries(fieldValues).forEach(([idName, value]) => {
+        const element = $(idName);
+        if (element) element.value = value;
+    });
 
-    document.getElementById("recordDate").value =
-        record.date || "";
-
-    document.getElementById("Account Number").value =
-        record.AccountNumber || "";
-
-    document.getElementById("Website").value =
-        record.Website || "";
-
-    document.getElementById("Reason / Remarks").value =
-        record.Reason || "";
-
-    document.getElementById("Banksite").value =
-        record.Banksite || "";
-
-    const saveButton = document.getElementById("saveButton");
-
-    if (saveButton) {
-        saveButton.textContent = "Update Record";
-    }
+    if ($("saveButton")) $("saveButton").textContent = "Update Record";
 
     showPage("websiteList");
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
 }
 
-
-// ======================================
-// 9. DELETE RECORD
-// ======================================
-
 function deleteRecord(id) {
+    if (!confirm("Are you sure you want to delete this record?")) return;
 
-    if (!confirm("Are you sure you want to delete this record?")) {
+    const original = records;
+    records = records.filter(record => String(record.id) !== String(id));
+
+    if (records.length === original.length) {
+        alert("Record not found.");
         return;
     }
 
-    records = records.filter(record => record.id !== id);
+    if (!saveData()) {
+        records = original;
+        return;
+    }
 
-    if (saveData()) {
+    displayRecords();
+    displayWebsiteRecords();
+    showToast("Record deleted");
+}
 
-        displayRecords();
+if (searchInput) searchInput.addEventListener("input", displayRecords);
 
-        displayWebsiteRecords();
 
-        alert("Record deleted successfully!");
+// =============================================
+// 7. WEBSITE PAGE (members of one website)
+// =============================================
+
+const websiteMemberForm = $("websiteMemberForm");
+
+function resetMemberForm() {
+    editingMemberId = null;
+
+    if (websiteMemberForm) {
+        websiteMemberForm.reset();
+        const submit = websiteMemberForm.querySelector('button[type="submit"]');
+        if (submit) submit.textContent = "+ Add Member";
     }
 }
-
-
-// ======================================
-// 10. MAIN SEARCH
-// ======================================
-
-if (searchInput) {
-    searchInput.addEventListener("input", displayRecords);
-}
-
-
-// ======================================
-// 11. WEBSITE DETAILS SYSTEM
-// ======================================
-
-let currentWebsite = "";
 
 function openWebsite(website) {
+    const site = (website || "").toUpperCase().trim();
 
-    currentWebsite = website;
+    if (!websites.includes(site)) {
+        alert("Unknown website: " + website);
+        return;
+    }
 
+    currentWebsite = site;
+    resetMemberForm();
     showPage("websiteDetails");
 
-    const selectedWebsite =
-        document.getElementById("selectedWebsite");
-
-    const websiteTableTitle =
-        document.getElementById("websiteTableTitle");
-
-    const websiteSearchInput =
-        document.getElementById("websiteSearch");
-
-    if (selectedWebsite) {
-        selectedWebsite.textContent = website;
-    }
-
-    if (websiteTableTitle) {
-        websiteTableTitle.textContent = website + " Records";
-    }
-
-    if (websiteSearchInput) {
-        websiteSearchInput.value = "";
-    }
+    if ($("selectedWebsite")) $("selectedWebsite").textContent = site;
+    if ($("websiteTableTitle")) $("websiteTableTitle").textContent = site + " Records";
+    if ($("websiteSearch")) $("websiteSearch").value = "";
 
     displayWebsiteRecords();
 }
 
 
-// ======================================
-// 12. DISPLAY WEBSITE RECORDS
-// ======================================
-
 function displayWebsiteRecords() {
-
-    const table = document.getElementById("websiteRecordTable");
-
-    const searchElement = document.getElementById("websiteSearch");
-
-    const totalElement = document.getElementById("websiteTotal");
-
+    const table = $("websiteRecordTable");
     if (!table) return;
 
-    const websiteRecords = records.filter(record =>
-        (record.Website || "").toUpperCase() ===
-        currentWebsite.toUpperCase()
+    const siteRecords = getCurrentWebsiteMembers();
+    const search = ($("websiteSearch")?.value || "").toLowerCase().trim();
+
+    const filtered = siteRecords.filter(record =>
+        [
+            record.stickerNo,
+            record.name,
+            record.AccountNumber,
+            record.Banksite,
+            record.PhoneNumber
+        ].some(value =>
+            (value || "").toString().toLowerCase().includes(search)
+        )
     );
 
-    const search = searchElement
-        ? searchElement.value.toLowerCase().trim()
-        : "";
-
-    const filteredRecords = websiteRecords.filter(record => {
-
-        return (
-            (record.name || "").toLowerCase().includes(search) ||
-            (record.AccountNumber || "").toLowerCase().includes(search) ||
-            (record.Reason || "").toLowerCase().includes(search) ||
-            (record.date || "").toLowerCase().includes(search) ||
-            (record.Banksite || "").toLowerCase().includes(search)
-        );
-    });
-
-    if (totalElement) {
-        totalElement.textContent = websiteRecords.length;
-    }
+    if ($("websiteTotal")) $("websiteTotal").textContent = siteRecords.length;
 
     table.innerHTML = "";
 
-    if (filteredRecords.length === 0) {
-
-        table.innerHTML = `
-            <tr>
-                <td colspan="5">
-                    No records found for ${currentWebsite}.
-                </td>
-            </tr>
-        `;
-
+    if (filtered.length === 0) {
+        table.innerHTML =
+            '<tr><td colspan="6">No member records found.</td></tr>';
         return;
     }
 
-    filteredRecords.forEach((record, index) => {
+    filtered.forEach(record => {
+        const row = table.insertRow();
 
-        const row = document.createElement("tr");
-
-        const values = [
-            index + 1,
-            record.date || "",
-            record.AccountNumber || "",
+        [
+            record.StickerNo || "",
+            record.Banksite || "",
             record.name || "",
-            record.Reason || ""
-        ];
-
-        values.forEach(value => {
-
-            const cell = document.createElement("td");
-
-            cell.textContent = value;
-
-            row.appendChild(cell);
+            record.AccountNumber || "",
+            record.PhoneNumber || ""
+        ].forEach(value => {
+            row.insertCell().textContent = value;
         });
 
-        table.appendChild(row);
+        row.insertCell().append(
+            ...makeActionButtons(
+                () => editWebsiteMember(record.id),
+                () => deleteWebsiteMember(record.id)
+            )
+        );
     });
 }
 
+// ADD or UPDATE a member (same form for both)
+if (websiteMemberForm) {
+    websiteMemberForm.addEventListener("submit", function (event) {
+        event.preventDefault();
 
-// ======================================
-// 13. WEBSITE SEARCH
-// ======================================
+        if (!currentWebsite) {
+            alert("Please select a website first.");
+            return;
+        }
 
-const websiteSearch = document.getElementById("websiteSearch");
+        const data = {
+            StickerNo: $("memberStickernumber").value.trim(),
+            name: $("memberFullName").value.trim(),
+            AccountNumber: $("memberAccountNumber").value.trim(),
+            Banksite: $("memberBank").value.trim(),
+            PhoneNumber: $("memberPhone").value.trim()
+        };
 
-if (websiteSearch) {
-    websiteSearch.addEventListener("input", displayWebsiteRecords);
+        if (!data.name || !data.AccountNumber ||
+    !data.StickerNo || !data.Banksite || !data.PhoneNumber) {
+    alert("Please complete all member details.");
+    return;
+}
+
+        const list = memberLists[currentWebsite];
+
+        if (editingMemberId) {
+            const member = list.find(
+                item => String(item.id) === String(editingMemberId)
+            );
+
+            if (!member) {
+                alert("Member not found.");
+                resetMemberForm();
+                return;
+            }
+
+            const original = { ...member };
+            Object.assign(member, data);
+
+            if (!saveWebsiteMembers(currentWebsite)) {
+                Object.assign(member, original);
+                return;
+            }
+
+            showToast("Member updated");
+        } else {
+            list.push({ id: makeId(), ...data, Website: currentWebsite });
+
+            if (!saveWebsiteMembers(currentWebsite)) {
+                list.pop();
+                return;
+            }
+
+            showToast(currentWebsite + " member added");
+        }
+
+        resetMemberForm();
+        displayWebsiteRecords();
+        updateDashboard();
+    });
+}
+
+// EDIT: loads the member into the form above the table
+function editWebsiteMember(id) {
+    const member = getCurrentWebsiteMembers().find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!member) {
+        alert("Member not found.");
+        return;
+    }
+
+    editingMemberId = member.id;
+
+    $("memberStickernumber").value = member.stickerNo || "";
+    $("memberFullName").value = member.name || "";
+    $("memberAccountNumber").value = member.AccountNumber || "";
+    $("memberBank").value = member.Banksite || "";
+    $("memberPhone").value = member.PhoneNumber || "";
+
+    const submit = websiteMemberForm.querySelector('button[type="submit"]');
+    if (submit) submit.textContent = "Update Member";
+
+    $("memberFullName").focus();
+    websiteMemberForm.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function deleteWebsiteMember(id) {
+    if (!confirm("Are you sure you want to delete this member?")) return;
+
+    const original = memberLists[currentWebsite];
+
+    memberLists[currentWebsite] = original.filter(
+        member => String(member.id) !== String(id)
+    );
+
+    if (memberLists[currentWebsite].length === original.length) {
+        alert("Member not found.");
+        return;
+    }
+
+    if (!saveWebsiteMembers(currentWebsite)) {
+        memberLists[currentWebsite] = original;
+        return;
+    }
+
+    if (String(editingMemberId) === String(id)) resetMemberForm();
+
+    displayWebsiteRecords();
+    updateDashboard();
+    showToast("Member deleted");
+}
+
+if ($("websiteSearch")) {
+    $("websiteSearch").addEventListener("input", displayWebsiteRecords);
 }
 
 
-// ======================================
-// 14. INITIAL DISPLAY
-// ======================================
+// =============================================
+// 8. BACKUP (downloads all your data as a file)
+// =============================================
 
-// ======================================
-// 15. SHOW / HIDE PASSWORD
-// ======================================
+function exportBackup() {
+    const data = { masterList: records };
 
-const passwordInput = document.getElementById("loginPassword");
-const togglePassword = document.getElementById("togglePassword");
-const eyeIcon = document.getElementById("eyeIcon");
+    websites.forEach(site => {
+        data[site + "Members"] = memberLists[site];
+    });
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json"
+    });
+
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download =
+        "phone-master-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    link.click();
+    URL.revokeObjectURL(link.href);
+
+    showToast("Backup downloaded");
+}
+
+// Adds an "Export Backup" button next to Logout (no HTML change needed)
+(function addBackupButton() {
+    const nav = document.querySelector("header.topbar nav");
+    const logoutButton = document.querySelector(".logout-btn");
+    if (!nav || !logoutButton) return;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nav-btn";
+    button.textContent = "⬇ Backup";
+    button.addEventListener("click", exportBackup);
+
+    nav.insertBefore(button, logoutButton);
+})();
+
+
+// =============================================
+// 9. SHOW / HIDE PASSWORD
+// =============================================
+
+const passwordInput = $("loginPassword");
+const togglePassword = $("togglePassword");
+const eyeIcon = $("eyeIcon");
+
+const EYE_OPEN = `
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
+    <circle cx="12" cy="12" r="3"/>`;
+
+const EYE_CLOSED = `
+    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.06-5.94"/>
+    <path d="M9.88 9.88a3 3 0 0 0 4.24 4.24"/>
+    <path d="M3 3l18 18"/>`;
 
 if (passwordInput && togglePassword && eyeIcon) {
-
     togglePassword.addEventListener("click", function () {
+        const hidden = passwordInput.type === "password";
 
-        if (passwordInput.type === "password") {
-
-            passwordInput.type = "text";
-
-            eyeIcon.innerHTML = `
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20
-                c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.06-5.94"/>
-                <path d="M9.88 9.88a3 3 0 0 0 4.24 4.24"/>
-                <path d="M3 3l18 18"/>
-            `;
-
-            togglePassword.setAttribute("aria-label", "Hide password");
-
-        } else {
-
-            passwordInput.type = "password";
-
-            eyeIcon.innerHTML = `
-                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
-                <circle cx="12" cy="12" r="3"/>
-            `;
-
-            togglePassword.setAttribute("aria-label", "Show password");
-        }
+        passwordInput.type = hidden ? "text" : "password";
+        eyeIcon.innerHTML = hidden ? EYE_CLOSED : EYE_OPEN;
+        togglePassword.setAttribute(
+            "aria-label",
+            hidden ? "Hide password" : "Show password"
+        );
     });
 }
 
+
+// =============================================
+// 10. START
+// =============================================
+
+updateDashboard();
 displayRecords();
+window.addEventListener("DOMContentLoaded", checkLogin);

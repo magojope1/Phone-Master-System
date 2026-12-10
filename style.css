@@ -1910,3 +1910,75 @@ button:focus-visible {
         font-size: 15px !important;
     }
 }
+
+/* WEBSITE MEMBER TABLE */
+
+#websiteDetails .table-box {
+    overflow-x: auto;
+}
+
+#websiteDetails table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+}
+
+#websiteDetails table th,
+#websiteDetails table td {
+    padding: 14px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+
+/* ======================================
+   WEBSITE MEMBER INPUT FORM
+====================================== */
+
+.website-member-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.website-member-form input {
+    width: 100%;
+    padding: 13px;
+    background: #17223b;
+    border: 1px solid rgba(57, 255, 112, 0.3);
+    border-radius: 8px;
+    color: white;
+}
+
+.website-member-form button {
+    grid-column: 1 / -1;
+    padding: 13px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #008b45, #00d463);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+    .website-member-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+.deposit-label {
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: 900;
+    text-align: center;
+    margin-top: 15px;
+    margin-bottom: 15px;
+    padding: 12px;
+    background: #075b2b;
+    border-radius: 6px;
+    letter-spacing: 3px;
+    width: 100%;
+}
+
