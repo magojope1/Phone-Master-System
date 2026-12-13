@@ -34,10 +34,11 @@
             const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
             return {
                 edits: s.edits && typeof s.edits === "object" ? s.edits : {},
-                deleted: Array.isArray(s.deleted) ? s.deleted : []
+                deleted: Array.isArray(s.deleted) ? s.deleted : [],
+                added: Array.isArray(s.added) ? s.added : []
             };
         } catch (error) {
-            return { edits: {}, deleted: [] };
+            return { edits: {}, deleted: [], added: [] };
         }
     }
 
@@ -68,7 +69,11 @@
     });
 
     function currentRows(site, type) {
-        return (seeded[site + "|" + type] || [])
+        const added = state.added
+            .filter(a => a.site === site && a.type === type)
+            .map(a => ({ id: a.id, orig: a.rec }));
+
+        return (seeded[site + "|" + type] || []).concat(added)
             .filter(item => !state.deleted.includes(item.id))
             .map(item => ({ id: item.id, rec: Object.assign({}, item.orig, state.edits[item.id]) }));
     }
@@ -87,7 +92,27 @@
             background: transparent; color: inherit; border-radius: 6px;
             padding: 2px 8px; margin-left: 8px; font-size: 12px;
         }
-        .bank-box tr.is-inactive td { opacity: .55; }
+        #memberType, .bank-box select.bank-edit-input {
+            padding: 10px 12px; border-radius: 8px; color: #fff;
+            background: #0b1b33; border: 1px solid rgba(128,128,128,.5);
+            color-scheme: dark;
+        }
+        .bank-box select.bank-edit-input { padding: 4px 8px; }
+        #memberType option, .bank-box select.bank-edit-input option {
+            background: #0b1b33; color: #fff;
+        }
+        #memberType option[value=""] { color: #9aa7b8; }
+        #memberType option[value="DEPOSIT"],  #memberType.is-deposit  { color: #3dff7f; font-weight: bold; }
+        #memberType option[value="WITHDRAW"], #memberType.is-withdraw { color: #ffb74d; font-weight: bold; }
+        #memberType option:checked { background: #1e5bd8; color: #fff; }
+        .bank-box tr.is-inactive td:not(.status-cell) { opacity: .55; }
+        .bank-box .status-btn {
+            cursor: pointer; border: 1px solid; border-radius: 999px;
+            padding: 3px 14px; font-size: 12px; font-weight: bold; min-width: 78px;
+        }
+        .bank-box .status-btn.is-active { background: rgba(0,200,83,.18); color: #3dff7f; border-color: #00c853; }
+        .bank-box .status-btn.is-off    { background: rgba(255,82,82,.15); color: #ff6b6b; border-color: #ff5252; }
+        .bank-box .status-btn.is-unset  { background: rgba(128,128,128,.15); color: inherit; border-color: rgba(128,128,128,.6); }
         .bank-box td input.bank-edit-input { width: 100%; min-width: 60px; box-sizing: border-box; }
         .bank-box td.bank-actions { white-space: nowrap; }
         .bank-box td.bank-actions button { margin-right: 6px; }
@@ -138,6 +163,32 @@
     // DEPOSIT first, WITHDRAW after it, both right after the member table
     memberTableContainer.after(makeBox("DEPOSIT"), makeBox("WITHDRAW"));
 
+    // ---------- extra total cards (next to the "Total Records" card) ----------
+    function makeStatCard(id, title) {
+        const card = document.createElement("div");
+        card.className = "card total-card";
+
+        const h3 = document.createElement("h3");
+        h3.textContent = title;
+        const number = document.createElement("h1");
+        number.id = id;
+        number.textContent = "0";
+        const note = document.createElement("span");
+        note.textContent = "Selected Website";
+
+        card.append(h3, number, note);
+        return card;
+    }
+
+    const statsBox = document.querySelector("#websiteDetails .stats");
+    if (statsBox) {
+        statsBox.append(
+            makeStatCard("bankStatDEPOSIT", "Deposit Accounts"),
+            makeStatCard("bankStatWITHDRAW", "Withdraw Accounts"),
+            makeStatCard("bankStatTOTAL", "Total Bank Accounts")
+        );
+    }
+
     // ---------- helpers ----------
     function currentSite() {
         const el = document.getElementById("selectedWebsite");
@@ -170,7 +221,7 @@
     // ---------- actions ----------
     function saveEdit(id, row) {
         const updated = {};
-        row.querySelectorAll("input.bank-edit-input").forEach(input => {
+        row.querySelectorAll(".bank-edit-input").forEach(input => {
             updated[input.dataset.field] = input.value.trim();
         });
         updated.name = (updated.name || "").toUpperCase();
@@ -191,10 +242,27 @@
         renderBankBoxes();
     }
 
+    function toggleStatus(id, current) {
+        const next = String(current).toLowerCase() === "active" ? "Inactive" : "Active";
+        const backup = state.edits[id];
+        state.edits[id] = Object.assign({}, backup, { status: next });
+        if (!saveState()) {
+            if (backup === undefined) delete state.edits[id]; else state.edits[id] = backup;
+            return;
+        }
+        renderBankBoxes();
+    }
+
     function deleteAccount(id) {
         if (!confirm("Are you sure you want to delete this account?")) return;
-        state.deleted.push(id);
-        if (!saveState()) { state.deleted.pop(); return; }
+        const addedIndex = state.added.findIndex(a => a.id === id);
+        if (addedIndex !== -1) {
+            const [removed] = state.added.splice(addedIndex, 1);
+            if (!saveState()) { state.added.splice(addedIndex, 0, removed); return; }
+        } else {
+            state.deleted.push(id);
+            if (!saveState()) { state.deleted.pop(); return; }
+        }
         if (editing && editing.id === id) editing = null;
         renderBankBoxes();
     }
@@ -204,6 +272,9 @@
         const body = document.getElementById("bankBody" + type);
         const countEl = document.getElementById("bankCount" + type);
         const all = currentRows(site, type);
+
+        const stat = document.getElementById("bankStat" + type);
+        if (stat) stat.textContent = all.length;
 
         const rows = all.filter(item =>
             (editing && editing.id === item.id) || !search ||
@@ -233,6 +304,22 @@
 
             COLUMNS.forEach(([, key, size]) => {
                 const cell = row.insertCell();
+                if (key === "status") cell.className = "status-cell";
+
+                if (isEditing && key === "status") {
+                    const select = document.createElement("select");
+                    select.className = "bank-edit-input";
+                    select.dataset.field = key;
+                    ["Active", "Inactive"].forEach(value => {
+                        const option = document.createElement("option");
+                        option.value = value;
+                        option.textContent = value;
+                        select.appendChild(option);
+                    });
+                    select.value = String(rec[key]).toLowerCase() === "active" ? "Active" : "Inactive";
+                    cell.appendChild(select);
+                    return;
+                }
 
                 if (isEditing) {
                     const input = document.createElement("input");
@@ -242,6 +329,18 @@
                     input.size = size;
                     input.value = rec[key] || "";
                     cell.appendChild(input);
+                    return;
+                }
+
+                if (key === "status") {
+                    const value = String(rec[key] || "").trim();
+                    const isActive = value.toLowerCase() === "active";
+                    const button = actionButton(
+                        "status-btn " + (isActive ? "is-active" : value ? "is-off" : "is-unset"),
+                        value || "Not set",
+                        () => toggleStatus(id, value));
+                    button.title = isActive ? "Click to make Inactive" : "Click to make Active";
+                    cell.appendChild(button);
                     return;
                 }
 
@@ -274,7 +373,140 @@
         const search = (document.getElementById("websiteSearch")?.value || "")
             .toLowerCase().trim();
         TYPES.forEach(type => renderType(site, type, search));
+
+        const total = document.getElementById("bankStatTOTAL");
+        if (total) {
+            total.textContent = TYPES.reduce(
+                (sum, type) => sum + currentRows(site, type).length, 0);
+        }
+
+        refreshTotals();
     }
+
+    // ---------- "Add Member" form: new members go straight into DEPOSIT / WITHDRAW ----------
+    memberTableContainer.style.display = "none";      // the old member table is hidden
+
+    const memberForm = document.getElementById("websiteMemberForm");
+    if (memberForm) {
+        const typeSelect = document.createElement("select");
+        typeSelect.id = "memberType";
+        typeSelect.required = true;
+        [["", "Select DEPOSIT / WITHDRAW"], ["DEPOSIT", "DEPOSIT"], ["WITHDRAW", "WITHDRAW"]]
+            .forEach(([value, text]) => {
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = text;
+                typeSelect.appendChild(option);
+            });
+        memberForm.insertBefore(typeSelect, memberForm.querySelector('button[type="submit"]'));
+
+        function colourSelect() {
+            typeSelect.classList.toggle("is-deposit", typeSelect.value === "DEPOSIT");
+            typeSelect.classList.toggle("is-withdraw", typeSelect.value === "WITHDRAW");
+        }
+        typeSelect.addEventListener("change", colourSelect);
+        memberForm.addEventListener("reset", () => setTimeout(colourSelect, 0));
+
+        // runs before script.js so the member is NOT added to the old member list
+        document.addEventListener("submit", function (event) {
+            if (event.target !== memberForm) return;
+            event.preventDefault();
+            event.stopPropagation();
+            addAccount();
+        }, true);
+    }
+
+    function addAccount() {
+        const site = currentSite();
+        if (!site) { alert("Please select a website first."); return; }
+
+        const value = id => (document.getElementById(id)?.value || "").trim();
+        const type = value("memberType");
+        const rec = {
+            StickerNo: value("memberStickernumber"),
+            name: value("memberFullName").toUpperCase(),
+            AccountNumber: value("memberAccountNumber").replace(/\s+/g, ""),
+            Banksite: value("memberBank").toUpperCase(),
+            PhoneNumber: value("memberPhone").replace(/\s+/g, ""),
+            activeUntil: "",
+            status: "Active"
+        };
+
+        if (!TYPES.includes(type) || !rec.name || !rec.AccountNumber || !rec.Banksite) {
+            alert("Please complete all details and choose DEPOSIT or WITHDRAW.");
+            return;
+        }
+
+        const key = accountKey(rec);
+        if (TYPES.some(t => currentRows(site, t).some(item => accountKey(item.rec) === key))) {
+            alert("This account already exists in " + site + ".");
+            return;
+        }
+
+        const id = "added-" + ((window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : Date.now() + "-" + Math.random().toString(16).slice(2));
+
+        state.added.push({ id, site, type, rec });
+        if (!saveState()) { state.added.pop(); return; }
+
+        memberForm.reset();
+        const search = document.getElementById("websiteSearch");
+        if (search) search.value = "";
+        editing = null;
+        renderBankBoxes();
+        if (typeof showToast === "function") showToast("Added to " + type + " accounts");
+    }
+
+    // ---------- totals shown in the green cards (website page + Dashboard) ----------
+    // total = deposit accounts + withdraw accounts + members from script.js
+    // that are not already one of those bank accounts (so nothing is counted twice)
+    function accountKey(r) {
+        return String(r.Banksite || "").trim().toUpperCase() + "|" +
+               String(r.AccountNumber || "").trim();
+    }
+
+    function siteTotal(site) {
+        const rows = [];
+        TYPES.forEach(type => currentRows(site, type).forEach(item => rows.push(item.rec)));
+        const bankKeys = new Set(rows.map(accountKey));
+
+        const members = (typeof memberLists !== "undefined" && memberLists[site]) || [];
+        const extra = members.filter(m => !bankKeys.has(accountKey(m))).length;
+
+        return rows.length + extra;
+    }
+
+    function setText(el, value) {
+        if (el && el.textContent !== String(value)) el.textContent = value;
+    }
+
+    function refreshTotals() {
+        const sites = (typeof websites !== "undefined") ? websites : Object.keys(bankAccounts);
+
+        let sum = 0;
+        sites.forEach(site => {
+            const n = siteTotal(site);
+            sum += n;
+            setText(document.getElementById(site), n);          // Dashboard website card
+        });
+        setText(document.getElementById("total"), sum);          // Dashboard "Total Phones Records"
+
+        const site = currentSite();
+        if (site) setText(document.getElementById("websiteTotal"), siteTotal(site)); // website page card
+    }
+
+    // script.js rewrites these numbers (on load, add, delete, search...),
+    // so watch them and put the combined total back
+    (function watchTotals() {
+        const sites = (typeof websites !== "undefined") ? websites : Object.keys(bankAccounts);
+        const ids = ["total", "websiteTotal"].concat(sites);
+        const observer = new MutationObserver(refreshTotals);
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) observer.observe(el, { childList: true, characterData: true, subtree: true });
+        });
+    })();
 
     // ---------- keep in sync with script.js ----------
     // 1) when a website is opened (script.js writes the name into #selectedWebsite)

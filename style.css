@@ -1714,30 +1714,46 @@ button:focus-visible {
 }
 
 /* ==========================================
-   PHONE MASTER - CASINO LOGIN BACKGROUND
+   LOGIN PAGE - DARK TECH BACKGROUND
 ========================================== */
 
 #loginPage {
-    min-height: 100vh;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    background-image:
+    background:
         linear-gradient(
-            rgba(0, 0, 0, 0.12),
-            rgba(0, 0, 0, 0.12)
+            rgba(2, 6, 12, 0.35),
+            rgba(2, 6, 12, 0.55)
         ),
-        url("login-bg.png");
-
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-color: #08020e;
+        url("login-bg.jpg") center center / cover no-repeat;
+    background-color: #02060c;
 }
 
-/* Responsive background */
+/* Soft teal and orange glow to match the image colors */
+#loginPage::before {
+    background:
+        radial-gradient(
+            circle at 20% 20%,
+            rgba(0, 190, 220, 0.12),
+            transparent 38%
+        ),
+        radial-gradient(
+            circle at 80% 85%,
+            rgba(255, 110, 70, 0.10),
+            transparent 40%
+        );
+}
+
+/* Dark spotlight behind the form so the boxes stay readable */
+#loginPage::after {
+    background:
+        radial-gradient(
+            ellipse 40% 45% at 50% 50%,
+            rgba(2, 6, 12, 0.55),
+            transparent 75%
+        );
+    animation: none;
+}
+
+/* Mobile */
 @media (max-width: 768px) {
     #loginPage {
         background-position: center;
@@ -1982,3 +1998,302 @@ button:focus-visible {
     width: 100%;
 }
 
+/* ==========================================
+   DASHBOARD BACKGROUND UPGRADE
+========================================== */
+
+html {
+    min-height: 100%;
+    background: #030914; /* no stray band below the page */
+}
+
+/* Same animated background as before, plus a green glow at the bottom
+   so the empty area under the cards isn't flat */
+body::before {
+    background:
+        radial-gradient(ellipse at 50% 0%,   rgba(0, 110, 255, .30), transparent 45%),
+        radial-gradient(ellipse at 0% 45%,   rgba(0, 255, 100, .16), transparent 38%),
+        radial-gradient(ellipse at 100% 75%, rgba(0, 130, 255, .22), transparent 40%),
+        radial-gradient(ellipse at 50% 100%, rgba(0, 255, 140, .14), transparent 45%),
+        linear-gradient(135deg, #020610, #07172c, #020914, #061a22);
+    background-size: 200% 200%;
+}
+
+/* Faint tech grid, strongest in the middle and fading toward the edges.
+   Only shows inside the app, not on the login page. */
+.app-container::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background-image:
+        linear-gradient(rgba(0, 255, 140, .05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 140, .05) 1px, transparent 1px);
+    background-size: 48px 48px;
+
+    -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 75%);
+}
+
+/* Make each page fill the screen so the footer sits at the bottom
+   (topbar ~80px + footer ~55px) */
+.page-view {
+    min-height: calc(100vh - 135px);
+}
+
+/* Footer blends into the background */
+.footer {
+    background: rgba(2, 9, 22, .75);
+    border-top: 1px solid rgba(0, 255, 140, .15);
+    backdrop-filter: blur(8px);
+}
+
+/* Slightly richer dashboard cards */
+.card {
+    background: linear-gradient(160deg, rgba(10, 24, 44, .85), rgba(5, 15, 30, .80));
+}
+
+/* ==========================================
+   DASHBOARD - NEON DATA PHOTO BACKGROUND
+========================================== */
+
+#dashboard {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+
+    background:
+        linear-gradient(
+            rgba(3, 6, 20, 0.55),
+            rgba(3, 6, 20, 0.82)
+        ),
+        url("dashboard-bg.jpg") center center / cover no-repeat;
+
+    border: 1px solid rgba(120, 140, 255, 0.30);
+    border-radius: 18px;
+    box-shadow:
+        0 0 30px rgba(90, 80, 255, 0.18),
+        inset 0 0 60px rgba(0, 0, 0, 0.35);
+}
+
+/* Soft blue and green glow over the photo, with a darker bottom edge */
+#dashboard::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background:
+        radial-gradient(circle at 15% 10%, rgba(0, 255, 120, 0.10), transparent 35%),
+        radial-gradient(circle at 85% 85%, rgba(0, 140, 255, 0.14), transparent 40%),
+        linear-gradient(to bottom, transparent 60%, rgba(2, 6, 18, 0.55));
+}
+
+/* Keep the heading and cards above the photo */
+#dashboard .page-heading,
+#dashboard .stats {
+    position: relative;
+    z-index: 1;
+}
+
+/* Cards get a bit more solid so numbers stay readable on the busy photo */
+#dashboard .card {
+    background: linear-gradient(160deg, rgba(6, 14, 34, 0.88), rgba(4, 10, 26, 0.84));
+}
+
+/* Mobile */
+@media (max-width: 750px) {
+    #dashboard {
+        background-position: center;
+        border-radius: 12px;
+    }
+}
+
+/* ==========================================
+   LOGIN PAGE - TINTED BACKGROUND (like Home)
+========================================== */
+
+#loginPage {
+    background:
+        linear-gradient(
+            rgba(3, 3, 8, 0.72),
+            rgba(3, 3, 8, 0.82)
+        ),
+        url("login-bg.jpg") center center / cover no-repeat;
+    background-color: #08020e;
+}
+
+/* Gold and purple ambient lighting, same as Home */
+#loginPage::before {
+    background:
+        radial-gradient(
+            circle at 15% 15%,
+            rgba(255, 190, 50, 0.12),
+            transparent 35%
+        ),
+        radial-gradient(
+            circle at 85% 80%,
+            rgba(150, 0, 255, 0.14),
+            transparent 40%
+        );
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    #loginPage {
+        background-position: center;
+        background-size: cover;
+    }
+}
+
+/* ==========================================
+   LOGIN FORM - CENTERED, STABLE ON ZOOM
+========================================== */
+
+/* Wrapper that holds the form and error message, centered on the page */
+.login-art {
+    width: min(430px, 92vw);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* Form is now a normal stacked layout, not pinned by percentages */
+.login-overlay {
+    position: static;
+    width: 100%;
+    height: auto;
+
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* Same height for all three boxes */
+.login-overlay input,
+.password-wrapper,
+.login-overlay .login-submit {
+    height: 56px;
+}
+
+.login-overlay input {
+    font-size: 15px;
+}
+
+/* Error message sits under the button instead of floating */
+#loginError {
+    position: static;
+    width: 100%;
+    margin-top: 12px;
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+    .login-overlay input,
+    .password-wrapper,
+    .login-overlay .login-submit {
+        height: 50px;
+    }
+}
+
+/* ==========================================
+   WEBSITE LIST - PHOTO BACKGROUND
+========================================== */
+
+#websiteList {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+
+    background:
+        linear-gradient(
+            rgba(3, 8, 20, 0.68),
+            rgba(3, 8, 20, 0.86)
+        ),
+        url("website-bg.jpg") center center / cover no-repeat fixed;
+
+    border: 1px solid rgba(212, 175, 55, 0.25);
+    border-radius: 18px;
+    box-shadow:
+        0 0 30px rgba(60, 140, 255, 0.15),
+        inset 0 0 60px rgba(0, 0, 0, 0.35);
+}
+
+/* Blue and gold ambient light over the photo */
+#websiteList::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background:
+        radial-gradient(circle at 15% 12%, rgba(255, 190, 50, 0.10), transparent 35%),
+        radial-gradient(circle at 85% 85%, rgba(0, 140, 255, 0.14), transparent 40%);
+}
+
+/* Keep content above the photo */
+#websiteList .page-heading,
+#websiteList .form-box,
+#websiteList .table-box {
+    position: relative;
+    z-index: 1;
+}
+
+/* Mobile */
+@media (max-width: 750px) {
+    #websiteList {
+        background-attachment: scroll;
+        background-position: center;
+        border-radius: 12px;
+    }
+}
+
+/* ==========================================
+   LOGIN PAGE - BRIGHT BACKGROUND
+========================================== */
+
+#loginPage {
+    background: #02060c;
+}
+
+/* The photo sits on its own layer so it can be brightened */
+#loginPage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+
+    background: url("login-bg.jpg") center center / cover no-repeat;
+    filter: brightness(1.45) contrast(1.1) saturate(1.25);
+
+    animation: none;
+    transform: none;
+    opacity: 1;
+}
+
+/* Light shade, with a soft dark spot behind the form for readability */
+#loginPage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background:
+        radial-gradient(
+            ellipse 38% 42% at 50% 50%,
+            rgba(2, 6, 12, 0.60),
+            transparent 80%
+        ),
+        linear-gradient(
+            rgba(2, 6, 12, 0.05),
+            rgba(2, 6, 12, 0.25)
+        );
+
+    animation: none;
+}
