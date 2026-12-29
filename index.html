@@ -471,10 +471,10 @@
     <h2>Bulk Add Members</h2>
 
     <p class="bulk-help">
-        One member per line, in the same order as the table:
-        <b>Sticker No, Bank, Full Name, Account Number, Phone</b><br>
-        Use commas, a Tab (paste straight from Excel), or | between columns.
-        All five are required.
+    Only 3 details per account: <b>Bank, Account Name, Account Number</b><br>
+    Copy from Excel and paste. Either 3 cells stacked (every 3 lines = 1 account),
+    or 3 cells side by side per row. You can also use commas or | between columns.
+    Sticker No and Phone can be added later with Edit.
     </p>
 
     <form id="memberBulkForm">
@@ -491,10 +491,10 @@
         id="memberBulkText"
         ...
 
-        <textarea
-            id="memberBulkText"
-            rows="8"
-            placeholder="1, BCA, JOHN DOE, 1234567890, 09171234567&#10;2 | BRI | MARY SMITH | 9876543210 | 09181234567"
+         <textarea
+        id="memberBulkText"
+        rows="8"
+        placeholder="MYBCA NEW&#10;INEM&#10;6125276761&#10;MYBRI&#10;MARY SMITH&#10;9876543210"
         ></textarea>
 
         <div id="memberBulkInfo" class="bulk-info"></div>

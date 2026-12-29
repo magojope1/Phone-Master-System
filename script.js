@@ -984,7 +984,8 @@ window.addEventListener("DOMContentLoaded", checkLogin);
 })();
 
 // =============================================
-// 12. BULK ADD MEMBERS -> DEPOSIT / WITHDRAW boxes
+// 12. BULK ADD ACCOUNTS -> DEPOSIT / WITHDRAW boxes
+//     (Bank, Account Name, Account Number only)
 // =============================================
 
 (function () {
@@ -995,29 +996,44 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     const text = $("memberBulkText");
     const info = $("memberBulkInfo");
 
-    // One line = one account: Sticker No, Bank, Full Name, Account Number, Phone
-    function parseLines(raw) {
+    // Reads either layout:
+    //  - stacked: Bank / Name / Number on 3 separate lines (every 3 lines = 1 account)
+    //  - one line per account, separated by Tab, | or comma
+    function parseInput(raw) {
+        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const good = [];
         const bad = [];
 
-        raw.split(/\r?\n/).forEach((line, i) => {
-            line = line.trim();
-            if (!line) return;
+        const oneLinePerAccount = lines.some(l => /[\t|,]/.test(l));
 
-            const parts = (line.includes("\t") ? line.split("\t")
-                        : line.includes("|")  ? line.split("|")
-                        :                       line.split(","))
-                          .map(p => p.trim());
+        if (!oneLinePerAccount) {
+            for (let i = 0; i < lines.length; i += 3) {
+                const Banksite = lines[i];
+                const name = lines[i + 1];
+                const AccountNumber = lines[i + 2];
 
-            const [StickerNo, Banksite, name, AccountNumber, PhoneNumber] = parts;
-
-            if (!StickerNo || !Banksite || !name || !AccountNumber || !PhoneNumber) {
-                bad.push(i + 1);
-                return;
+                if (!Banksite || !name || !AccountNumber || !/\d/.test(AccountNumber)) {
+                    bad.push("account " + (i / 3 + 1));
+                    continue;
+                }
+                good.push({ Banksite, name, AccountNumber });
             }
+        } else {
+            lines.forEach((line, i) => {
+                const parts = (line.includes("\t") ? line.split("\t")
+                            : line.includes("|")  ? line.split("|")
+                            :                       line.split(","))
+                              .map(p => p.trim());
 
-            good.push({ StickerNo, Banksite, name, AccountNumber, PhoneNumber });
-        });
+                const [Banksite, name, AccountNumber] = parts;
+
+                if (!Banksite || !name || !AccountNumber || !/\d/.test(AccountNumber)) {
+                    bad.push("line " + (i + 1));
+                    return;
+                }
+                good.push({ Banksite, name, AccountNumber });
+            });
+        }
 
         return { good, bad };
     }
@@ -1037,12 +1053,12 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             return;
         }
 
-        const { good, bad } = parseLines(text.value);
+        const { good, bad } = parseInput(text.value);
         const dupes = countExisting(good);
 
         let message = good.length + " account(s) ready";
         if (dupes) message += " | " + dupes + " already in " + currentWebsite + " (will be skipped)";
-        if (bad.length) message += " | Line(s) " + bad.join(", ") + " need all 5 columns";
+        if (bad.length) message += " | Check " + bad.join(", ") + " (needs bank, name, account number)";
 
         info.textContent = message;
         info.classList.toggle("warn", bad.length > 0 || dupes > 0);
@@ -1073,12 +1089,12 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             return;
         }
 
-        const { good, bad } = parseLines(text.value);
+        const { good, bad } = parseInput(text.value);
 
         if (bad.length) {
             alert(
-                "Please fix line(s): " + bad.join(", ") +
-                "\nEach line needs: Sticker No, Bank, Full Name, Account Number, Phone."
+                "Please check: " + bad.join(", ") +
+                "\nEach account needs: Bank, Account Name, Account Number."
             );
             return;
         }
