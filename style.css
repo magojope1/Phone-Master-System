@@ -2297,3 +2297,129 @@ body::before {
 
     animation: none;
 }
+
+/* ==========================================
+   BULK ADD RECORDS
+========================================== */
+
+#bulkForm {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+#bulkText {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 8px;
+    outline: none;
+    resize: vertical;
+    min-height: 150px;
+
+    background: #17223b;
+    color: white;
+    font-size: 14px;
+    line-height: 1.6;
+    font-family: Consolas, 'Courier New', monospace;
+    transition: .3s ease;
+}
+
+#bulkText:focus {
+    border-color: #39ff70;
+    box-shadow: 0 0 0 2px rgba(57, 255, 112, .15);
+}
+
+#bulkText::placeholder {
+    color: #94a3b8;
+}
+
+.bulk-help {
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1.7;
+    margin: -8px 0 18px;
+}
+
+.bulk-help b {
+    color: #72e9a0;
+}
+
+.bulk-info {
+    grid-column: 1 / -1;
+    font-size: 13px;
+    font-weight: 600;
+    color: #72e9a0;
+    min-height: 18px;
+}
+
+.bulk-info.warn {
+    color: #ffb74d;
+}
+
+.bulk-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.bulk-actions .primary-btn {
+    flex: 1;
+}
+
+@media (max-width: 600px) {
+    #bulkForm {
+        grid-template-columns: 1fr;
+    }
+
+    .bulk-actions {
+        flex-direction: column-reverse;
+    }
+}
+
+#recordForm .form-group {
+    grid-column: 1 / -1;
+}
+
+#websiteList table {
+    min-width: 1050px;
+}
+
+/* ==========================================
+   BULK ADD MEMBERS (View Records page)
+========================================== */
+
+#memberBulkForm {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+#memberBulkText {
+    width: 100%;
+    min-height: 150px;
+    padding: 14px;
+
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 8px;
+    outline: none;
+    resize: vertical;
+
+    background: #17223b;
+    color: white;
+    font-size: 14px;
+    line-height: 1.6;
+    font-family: Consolas, 'Courier New', monospace;
+    transition: .3s ease;
+}
+
+#memberBulkText:focus {
+    border-color: #39ff70;
+    box-shadow: 0 0 0 2px rgba(57, 255, 112, .15);
+}
+
+#memberBulkText::placeholder {
+    color: #94a3b8;
+}

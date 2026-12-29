@@ -396,6 +396,7 @@ function displayRecords() {
             record.AccountNumber,
             record.Website,
             record.Reason,
+            record.ExpatName,
             record.date,
             record.Banksite
         ].some(value =>
@@ -420,6 +421,7 @@ function displayRecords() {
             record.name || "",
             record.Website || "",
             record.Reason || "",
+            record.ExpatName || "",
             record.Banksite || ""
         ].forEach(value => {
             row.insertCell().textContent = value;
@@ -455,6 +457,7 @@ if (recordForm) {
             AccountNumber: ($("accountNumber")?.value || "").trim(),
             Website: $("Website")?.value || "",
             Reason: ($("reason")?.value || "").trim(),
+            ExpatName: ($("expatName")?.value || "").trim(),
             Banksite: ($("Banksite")?.value || "").trim()
         };
 
@@ -463,6 +466,7 @@ if (recordForm) {
             !record.date ||
             !record.AccountNumber ||
             !record.Website ||
+            
             !record.Banksite
         ) {
             alert("Please complete all required fields.");
@@ -512,6 +516,7 @@ function editRecord(id) {
         accountNumber: record.AccountNumber || "",
         Website: record.Website || "",
         reason: record.Reason || "",
+        expatName: record.ExpatName || "",
         Banksite: record.Banksite || ""
     };
 
@@ -835,3 +840,269 @@ if (passwordInput && togglePassword && eyeIcon) {
 updateDashboard();
 displayRecords();
 window.addEventListener("DOMContentLoaded", checkLogin);
+
+// =============================================
+// 11. BULK ADD RECORDS (Website List page)
+// =============================================
+
+(function () {
+    const form = $("bulkForm");
+    if (!form) return;
+
+    const site   = $("bulkWebsite");
+    const dateIn = $("bulkDate");
+    const text   = $("bulkText");
+    const info   = $("bulkInfo");
+
+    // Reuse the website list from the single-record form
+    site.innerHTML = $("Website").innerHTML;
+
+    // Today's date in local time (yyyy-mm-dd)
+    dateIn.value = new Date().toLocaleDateString("en-CA");
+
+    // One line = one record: Name, Account Number, Bank, Reason
+    function parseLines(raw) {
+        const good = [];
+        const bad = [];
+
+        raw.split(/\r?\n/).forEach((line, i) => {
+            line = line.trim();
+            if (!line) return;
+
+            const parts = (line.includes("\t") ? line.split("\t")
+                        : line.includes("|")  ? line.split("|")
+                        :                       line.split(","))
+                          .map(p => p.trim());
+
+            // in parseLines(): read Expat Name as the 4th column
+            const [name, AccountNumber, Banksite, ExpatName, ...rest] = parts;
+            const Reason = rest.join(", ");
+
+            if (!name || !AccountNumber || !Banksite) {
+                bad.push(i + 1);
+                return;
+            }
+
+            good.push({ name, AccountNumber, Banksite, ExpatName: ExpatName || "", Reason });
+        });
+
+        return { good, bad };
+    }
+
+    // How many pasted lines already exist for the selected website
+    function countExisting(list) {
+        return list.filter(item =>
+            records.some(record =>
+                record.Website === site.value &&
+                String(record.AccountNumber) === String(item.AccountNumber)
+            )
+        ).length;
+    }
+
+    // Live counter
+    function updateInfo() {
+        if (!text.value.trim()) {
+            info.textContent = "";
+            info.classList.remove("warn");
+            return;
+        }
+
+        const { good, bad } = parseLines(text.value);
+        const dupes = site.value ? countExisting(good) : 0;
+
+        let message = good.length + " record(s) ready";
+        if (dupes) message += " | " + dupes + " already in " + site.value;
+        if (bad.length) {
+            message += " | Line(s) " + bad.join(", ") +
+                       " need name, account number and bank";
+        }
+
+        info.textContent = message;
+        info.classList.toggle("warn", bad.length > 0 || dupes > 0);
+    }
+
+    text.addEventListener("input", updateInfo);
+    site.addEventListener("change", updateInfo);
+
+    $("bulkClear").addEventListener("click", function () {
+        text.value = "";
+        updateInfo();
+    });
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const { good, bad } = parseLines(text.value);
+
+        if (bad.length) {
+            alert(
+                "Please fix line(s): " + bad.join(", ") +
+                "\nEach line needs a name, account number and bank."
+            );
+            return;
+        }
+
+        if (good.length === 0) {
+            alert("Nothing to add.");
+            return;
+        }
+
+        const dupes = countExisting(good);
+        let message = "Add " + good.length + " record(s) to " + site.value + "?";
+        if (dupes) {
+            message += "\n\n" + dupes +
+                       " of them already exist for this website.";
+        }
+        if (!confirm(message)) return;
+
+        const backup = records.slice();
+
+        good.forEach(item => {
+            records.push({
+                id: makeId(),
+                name: item.name,
+                date: dateIn.value,
+                AccountNumber: item.AccountNumber,
+                Website: site.value,
+                Reason: item.Reason,
+                ExpatName: item.ExpatName,
+                Banksite: item.Banksite
+            });
+        });
+
+        if (!saveData()) {
+            records = backup;
+            return;
+        }
+
+        text.value = "";
+        updateInfo();
+        displayRecords();
+        displayWebsiteRecords();
+        showToast(good.length + " records added to " + site.value);
+    });
+})();
+
+// =============================================
+// 12. BULK ADD MEMBERS -> DEPOSIT / WITHDRAW boxes
+// =============================================
+
+(function () {
+    const form = $("memberBulkForm");
+    if (!form) return;
+
+    const typeSelect = $("memberBulkType");
+    const text = $("memberBulkText");
+    const info = $("memberBulkInfo");
+
+    // One line = one account: Sticker No, Bank, Full Name, Account Number, Phone
+    function parseLines(raw) {
+        const good = [];
+        const bad = [];
+
+        raw.split(/\r?\n/).forEach((line, i) => {
+            line = line.trim();
+            if (!line) return;
+
+            const parts = (line.includes("\t") ? line.split("\t")
+                        : line.includes("|")  ? line.split("|")
+                        :                       line.split(","))
+                          .map(p => p.trim());
+
+            const [StickerNo, Banksite, name, AccountNumber, PhoneNumber] = parts;
+
+            if (!StickerNo || !Banksite || !name || !AccountNumber || !PhoneNumber) {
+                bad.push(i + 1);
+                return;
+            }
+
+            good.push({ StickerNo, Banksite, name, AccountNumber, PhoneNumber });
+        });
+
+        return { good, bad };
+    }
+
+    function countExisting(list) {
+        if (!currentWebsite || !window.bankBoxes) return 0;
+
+        return list.filter(item =>
+            window.bankBoxes.has(currentWebsite, item.Banksite, item.AccountNumber)
+        ).length;
+    }
+
+    function updateInfo() {
+        if (!text.value.trim()) {
+            info.textContent = "";
+            info.classList.remove("warn");
+            return;
+        }
+
+        const { good, bad } = parseLines(text.value);
+        const dupes = countExisting(good);
+
+        let message = good.length + " account(s) ready";
+        if (dupes) message += " | " + dupes + " already in " + currentWebsite + " (will be skipped)";
+        if (bad.length) message += " | Line(s) " + bad.join(", ") + " need all 5 columns";
+
+        info.textContent = message;
+        info.classList.toggle("warn", bad.length > 0 || dupes > 0);
+    }
+
+    text.addEventListener("input", updateInfo);
+
+    $("memberBulkClear").addEventListener("click", function () {
+        text.value = "";
+        updateInfo();
+    });
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        if (!window.bankBoxes) {
+            alert("bank-boxes.js is not loaded.");
+            return;
+        }
+
+        if (!currentWebsite) {
+            alert("Please select a website first.");
+            return;
+        }
+
+        if (!typeSelect.value) {
+            alert("Please choose DEPOSIT or WITHDRAW.");
+            return;
+        }
+
+        const { good, bad } = parseLines(text.value);
+
+        if (bad.length) {
+            alert(
+                "Please fix line(s): " + bad.join(", ") +
+                "\nEach line needs: Sticker No, Bank, Full Name, Account Number, Phone."
+            );
+            return;
+        }
+
+        if (good.length === 0) {
+            alert("Nothing to add.");
+            return;
+        }
+
+        const dupes = countExisting(good);
+        let message = "Add " + good.length + " account(s) to " +
+                      currentWebsite + " - " + typeSelect.value + "?";
+        if (dupes) message += "\n\n" + dupes + " already exist and will be skipped.";
+        if (!confirm(message)) return;
+
+        const result = window.bankBoxes.addMany(currentWebsite, typeSelect.value, good);
+        if (result.failed) return;
+
+        text.value = "";
+        updateInfo();
+
+        showToast(
+            result.added + " added to " + typeSelect.value +
+            (result.skipped ? " (" + result.skipped + " skipped, already exist)" : "")
+        );
+    });
+})();

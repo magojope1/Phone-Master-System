@@ -463,6 +463,51 @@
 
             <!-- WEBSITE RECORD TABLE -->
 
+<!-- =====================================
+     BULK ADD MEMBERS
+====================================== -->
+<section class="form-box">
+
+    <h2>Bulk Add Members</h2>
+
+    <p class="bulk-help">
+        One member per line, in the same order as the table:
+        <b>Sticker No, Bank, Full Name, Account Number, Phone</b><br>
+        Use commas, a Tab (paste straight from Excel), or | between columns.
+        All five are required.
+    </p>
+
+    <form id="memberBulkForm">
+
+        <form id="memberBulkForm">
+
+    <select id="memberBulkType" required>
+        <option value="">Select DEPOSIT / WITHDRAW</option>
+        <option value="DEPOSIT">DEPOSIT</option>
+        <option value="WITHDRAW">WITHDRAW</option>
+    </select>
+
+    <textarea
+        id="memberBulkText"
+        ...
+
+        <textarea
+            id="memberBulkText"
+            rows="8"
+            placeholder="1, BCA, JOHN DOE, 1234567890, 09171234567&#10;2 | BRI | MARY SMITH | 9876543210 | 09181234567"
+        ></textarea>
+
+        <div id="memberBulkInfo" class="bulk-info"></div>
+
+        <div class="bulk-actions">
+            <button type="button" id="memberBulkClear" class="outline-btn">Clear</button>
+            <button type="submit" class="primary-btn">+ Add All Members</button>
+        </div>
+
+    </form>
+
+</section>
+
   <!-- ADD MEMBER FORM INSIDE WEBSITE DETAILS -->          
       
 <div class="table-box">
@@ -645,6 +690,13 @@
                         placeholder="Reason / Remarks"
                     >
 
+                    <!-- EXPAT NAME -->
+                    <input
+                        type="text"
+                        id="expatName"
+                        placeholder="Expat Name"
+                    >
+
 
                     <!-- DATE -->
                     <div class="form-group">
@@ -669,6 +721,42 @@
 
             </section>
 
+ <!-- =====================================
+     BULK ADD RECORDS
+====================================== -->
+<section class="form-box">
+
+    <h2>Bulk Add Records</h2>
+
+    <p class="bulk-help">
+    One record per line: <b>Full Name, Account Number, Bank, Expat Name, Reason</b><br>
+    Use commas, a Tab (paste straight from Excel), or | between columns.
+    Expat Name and Reason are optional. To skip Expat Name, leave it empty:
+    <b>NAME, 1234, BCA, , Reason</b>
+    </p>
+
+    <form id="bulkForm">
+
+        <select id="bulkWebsite" required></select>
+
+        <input type="date" id="bulkDate" required>
+
+        <textarea
+            id="bulkText"
+            rows="8"
+            placeholder="JOHN DOE, 1234567890, BCA, JOHN EXPAT, Lost phone&#10;MARY SMITH | 9876543210 | BRI | MARY EXPAT | Duplicate" 
+        ></textarea>
+
+        <div id="bulkInfo" class="bulk-info"></div>
+
+        <div class="bulk-actions">
+            <button type="button" id="bulkClear" class="outline-btn">Clear</button>
+            <button type="submit" class="primary-btn">+ Add All Records</button>
+        </div>
+
+    </form>
+
+</section>
 
             <!-- MAIN RECORD TABLE -->
             <section class="table-box">
@@ -693,6 +781,7 @@
                                 <th>Full Name</th>
                                 <th>Website</th>
                                 <th>Reason / Remarks</th>
+                                <th>Expat Name</th>
                                 <th>Banks DP/WD</th>
                                 <th>Action</th>
                             </tr>

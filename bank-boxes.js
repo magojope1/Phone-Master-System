@@ -521,4 +521,59 @@
     if (searchBox) searchBox.addEventListener("input", () => { editing = null; renderBankBoxes(); });
 
     renderBankBoxes();
+
+        // ---------- used by the Bulk Add Members box in script.js ----------
+    window.bankBoxes = {
+        // is this bank + account number already on this website?
+        has: function (site, banksite, accountNumber) {
+            const key = accountKey({ Banksite: banksite, AccountNumber: accountNumber });
+            return TYPES.some(t =>
+                currentRows(site, t).some(item => accountKey(item.rec) === key));
+        },
+
+        // add many accounts to DEPOSIT or WITHDRAW of one website
+        addMany: function (site, type, list) {
+            if (!site || !TYPES.includes(type)) return { added: 0, skipped: list.length, failed: true };
+
+            const existing = new Set();
+            TYPES.forEach(t => currentRows(site, t).forEach(item => existing.add(accountKey(item.rec))));
+
+            const startLength = state.added.length;
+            let skipped = 0;
+
+            list.forEach(r => {
+                const rec = {
+                    StickerNo: String(r.StickerNo || "").trim(),
+                    name: String(r.name || "").trim().toUpperCase(),
+                    AccountNumber: String(r.AccountNumber || "").replace(/\s+/g, ""),
+                    Banksite: String(r.Banksite || "").trim().toUpperCase(),
+                    PhoneNumber: String(r.PhoneNumber || "").replace(/\s+/g, ""),
+                    activeUntil: "",
+                    status: "Active"
+                };
+
+                const key = accountKey(rec);
+                if (existing.has(key)) { skipped++; return; }
+                existing.add(key);
+
+                const id = "added-" + ((window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID()
+                    : Date.now() + "-" + Math.random().toString(16).slice(2));
+
+                state.added.push({ id, site, type, rec });
+            });
+
+            const added = state.added.length - startLength;
+
+            if (added && !saveState()) {
+                state.added.length = startLength;   // undo if saving failed
+                return { added: 0, skipped, failed: true };
+            }
+
+            editing = null;
+            renderBankBoxes();
+            return { added, skipped };
+        }
+    };
+
 })();
