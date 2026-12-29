@@ -729,10 +729,10 @@
     <h2>Bulk Add Records</h2>
 
     <p class="bulk-help">
-    One record per line: <b>Full Name, Account Number, Bank, Expat Name, Reason</b><br>
-    Use commas, a Tab (paste straight from Excel), or | between columns.
-    Expat Name and Reason are optional. To skip Expat Name, leave it empty:
-    <b>NAME, 1234, BCA, , Reason</b>
+    Only 3 details per record: <b>Bank, Account Name, Account Number</b><br>
+    Copy from Excel and paste. Either 3 cells stacked (every 3 lines = 1 record),
+    or 3 cells side by side per row. You can also use commas or | between columns.
+    Optional extras on the same line: <b>Bank, Name, Account No, Expat Name, Reason</b>.
     </p>
 
     <form id="bulkForm">
@@ -742,9 +742,10 @@
         <input type="date" id="bulkDate" required>
 
         <textarea
-            id="bulkText"
-            rows="8"
-            placeholder="JOHN DOE, 1234567890, BCA, JOHN EXPAT, Lost phone&#10;MARY SMITH | 9876543210 | BRI | MARY EXPAT | Duplicate" 
+         id="bulkText"
+        rows="8"
+        placeholder="MYBCA NEW&#10;INEM&#10;6125276761&#10;MYBRI&#10;MARY SMITH&#10;9876543210"
+        required
         ></textarea>
 
         <div id="bulkInfo" class="bulk-info"></div>

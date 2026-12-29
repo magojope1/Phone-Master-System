@@ -843,6 +843,7 @@ window.addEventListener("DOMContentLoaded", checkLogin);
 
 // =============================================
 // 11. BULK ADD RECORDS (Website List page)
+//     Bank, Account Name, Account Number
 // =============================================
 
 (function () {
@@ -860,36 +861,53 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     // Today's date in local time (yyyy-mm-dd)
     dateIn.value = new Date().toLocaleDateString("en-CA");
 
-    // One line = one record: Name, Account Number, Bank, Reason
-    function parseLines(raw) {
+    // Reads either layout:
+    //  - stacked: Bank / Name / Number on 3 separate lines (every 3 lines = 1 record)
+    //  - one line per record, separated by Tab, | or comma:
+    //    Bank, Name, Account Number, [Expat Name], [Reason]
+    function parseInput(raw) {
+        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const good = [];
         const bad = [];
 
-        raw.split(/\r?\n/).forEach((line, i) => {
-            line = line.trim();
-            if (!line) return;
+        const oneLinePerRecord = lines.some(l => /[\t|,]/.test(l));
 
-            const parts = (line.includes("\t") ? line.split("\t")
-                        : line.includes("|")  ? line.split("|")
-                        :                       line.split(","))
-                          .map(p => p.trim());
+        if (!oneLinePerRecord) {
+            for (let i = 0; i < lines.length; i += 3) {
+                const Banksite = lines[i];
+                const name = lines[i + 1];
+                const AccountNumber = lines[i + 2];
 
-            // in parseLines(): read Expat Name as the 4th column
-            const [name, AccountNumber, Banksite, ExpatName, ...rest] = parts;
-            const Reason = rest.join(", ");
+                if (!Banksite || !name || !AccountNumber || !/\d/.test(AccountNumber)) {
+                    bad.push("record " + (i / 3 + 1));
+                    continue;
+                }
 
-            if (!name || !AccountNumber || !Banksite) {
-                bad.push(i + 1);
-                return;
+                good.push({ Banksite, name, AccountNumber, ExpatName: "", Reason: "" });
             }
+        } else {
+            lines.forEach((line, i) => {
+                const parts = (line.includes("\t") ? line.split("\t")
+                            : line.includes("|")  ? line.split("|")
+                            :                       line.split(","))
+                              .map(p => p.trim());
 
-            good.push({ name, AccountNumber, Banksite, ExpatName: ExpatName || "", Reason });
-        });
+                const [Banksite, name, AccountNumber, ExpatName = "", ...rest] = parts;
+                const Reason = rest.join(", ");
+
+                if (!Banksite || !name || !AccountNumber || !/\d/.test(AccountNumber)) {
+                    bad.push("line " + (i + 1));
+                    return;
+                }
+
+                good.push({ Banksite, name, AccountNumber, ExpatName, Reason });
+            });
+        }
 
         return { good, bad };
     }
 
-    // How many pasted lines already exist for the selected website
+    // Pasted records that already exist for the selected website
     function countExisting(list) {
         return list.filter(item =>
             records.some(record =>
@@ -907,14 +925,14 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             return;
         }
 
-        const { good, bad } = parseLines(text.value);
+        const { good, bad } = parseInput(text.value);
         const dupes = site.value ? countExisting(good) : 0;
 
         let message = good.length + " record(s) ready";
         if (dupes) message += " | " + dupes + " already in " + site.value;
         if (bad.length) {
-            message += " | Line(s) " + bad.join(", ") +
-                       " need name, account number and bank";
+            message += " | Check " + bad.join(", ") +
+                       " (needs bank, name, account number)";
         }
 
         info.textContent = message;
@@ -932,12 +950,12 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     form.addEventListener("submit", function (event) {
         event.preventDefault();
 
-        const { good, bad } = parseLines(text.value);
+        const { good, bad } = parseInput(text.value);
 
         if (bad.length) {
             alert(
-                "Please fix line(s): " + bad.join(", ") +
-                "\nEach line needs a name, account number and bank."
+                "Please check: " + bad.join(", ") +
+                "\nEach record needs: Bank, Account Name, Account Number."
             );
             return;
         }
@@ -950,8 +968,7 @@ window.addEventListener("DOMContentLoaded", checkLogin);
         const dupes = countExisting(good);
         let message = "Add " + good.length + " record(s) to " + site.value + "?";
         if (dupes) {
-            message += "\n\n" + dupes +
-                       " of them already exist for this website.";
+            message += "\n\n" + dupes + " of them already exist for this website.";
         }
         if (!confirm(message)) return;
 
@@ -961,11 +978,11 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             records.push({
                 id: makeId(),
                 name: item.name,
+                ExpatName: item.ExpatName,
                 date: dateIn.value,
                 AccountNumber: item.AccountNumber,
                 Website: site.value,
                 Reason: item.Reason,
-                ExpatName: item.ExpatName,
                 Banksite: item.Banksite
             });
         });
