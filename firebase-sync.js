@@ -13,16 +13,16 @@ import {
 
 // ---------- PASTE YOUR FIREBASE CONFIG HERE ----------
 const firebaseConfig = {
-    apiKey: "...",
-    authDomain: "...",
-    projectId: "...",
-    storageBucket: "...",
-    messagingSenderId: "...",
-    appId: "..."
+    apiKey: "AIzaSyCX0T-jaqiOx_PQf3nXNJjz7-gKRIyJC_0",
+    authDomain: "phone-master-system.firebaseapp.com",
+    projectId: "phone-master-system",
+    storageBucket: "phone-master-system.firebasestorage.app",
+    messagingSenderId: "708925411816",
+    appId: "1:708925411816:web:2f76939711e4aa511f545d"
 };
 // -----------------------------------------------------
 
-const EMAIL_DOMAIN = "phonemaster.example.com";
+const EMAIL_DOMAIN = "phonemaster.com";
 const COLLECTION = "appData";
 
 const app  = initializeApp(firebaseConfig);
