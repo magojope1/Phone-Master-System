@@ -45,15 +45,17 @@
     let state = loadState();
 
     function saveState() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            return true;
-        } catch (error) {
-            console.error(error);
-            alert("Unable to save. Check your browser storage.");
-            return false;
-        }
+    try {
+        const json = JSON.stringify(state);
+        localStorage.setItem(STORAGE_KEY, json);
+        if (window.cloudSave) window.cloudSave(STORAGE_KEY, json);
+        return true;
+    } catch (error) {
+        console.error(error);
+        alert("Unable to save. Check your browser storage.");
+        return false;
     }
+}
 
     // ---------- give every account from data.js a stable id ----------
     const seeded = {};   // "SITE|TYPE" -> [{ id, orig }]
@@ -531,6 +533,12 @@
                 currentRows(site, t).some(item => accountKey(item.rec) === key));
         },
 
+                reload: function () {
+            state = loadState();
+            if (editing) { refreshTotals(); return; }   // don't disturb a row being edited
+            renderBankBoxes();
+        },
+
         // add many accounts to DEPOSIT or WITHDRAW of one website
         addMany: function (site, type, list) {
             if (!site || !TYPES.includes(type)) return { added: 0, skipped: list.length, failed: true };
@@ -573,6 +581,7 @@
             editing = null;
             renderBankBoxes();
             return { added, skipped };
+
         }
     };
 

@@ -6,17 +6,8 @@
 const $ = id => document.getElementById(id);
 
 // =============================================
-// 1. LOGIN
-// NOTE: This is NOT real security. Anyone can read these
-// passwords in the browser. Change them, and move login to
-// a server when you can.
+// 1. LOGIN (handled by Firebase - see firebase-sync.js)
 // =============================================
-
-const adminUsers = [
-    { username: "jron", password: "789789" },
-    { username: "jl", password: "789789" },
-    { username: "russ", password: "789789" }
-];
 
 const loginForm = $("loginForm");
 const loginPage = $("loginPage");
@@ -34,48 +25,47 @@ function showApp() {
 }
 
 if (loginForm) {
-    loginForm.addEventListener("submit", function (event) {
+    loginForm.addEventListener("submit", async function (event) {
         event.preventDefault();
+
+        if (!window.cloud) {
+            if (loginError) loginError.textContent = "Still connecting... please try again in a moment.";
+            return;
+        }
 
         const username = ($("loginUsername")?.value || "").trim();
         const password = $("loginPassword")?.value || "";
 
-        const validUser = adminUsers.find(
-            user => user.username === username && user.password === password
-        );
+        if (loginError) loginError.textContent = "Signing in...";
 
-        if (validUser) {
-            sessionStorage.setItem("phoneMasterLogin", "true");
-            if (loginError) loginError.textContent = "";
-            showApp();
-            displayRecords();
-            showPage("home");
-        } else if (loginError) {
-            loginError.textContent = "Invalid username or password!";
-        }
+        const result = await window.cloud.login(username, password);
+        if (!result.ok && loginError) loginError.textContent = result.message;
     });
 }
 
-function logout() {
+// Called by firebase-sync.js after login and after the data is loaded
+function enterApp() {
+    if (loginError) loginError.textContent = "";
+    showApp();
+    reloadFromStorage();
+    showPage("home");
+}
+
+async function logout() {
     if (!confirm("Are you sure you want to logout?")) return;
 
-    sessionStorage.removeItem("phoneMasterLogin");
-    showLogin();
+    if (window.cloud) await window.cloud.logout();
 
+    showLogin();
     if (loginForm) loginForm.reset();
     if (loginError) loginError.textContent = "";
 }
 
 function checkLogin() {
-    if (sessionStorage.getItem("phoneMasterLogin") === "true") {
-        showApp();
-        displayRecords();
-        showPage("home");
-    } else {
-        showLogin();
-    }
+    // Firebase restores the session and calls enterApp() itself
+    if (appContainer && appContainer.style.display === "block") return;
+    showLogin();
 }
-
 
 // =============================================
 // 2. HELPERS (storage, ids, messages)
@@ -90,10 +80,11 @@ function loadList(key) {
         return [];
     }
 }
-
 function saveList(key, list) {
     try {
-        localStorage.setItem(key, JSON.stringify(list));
+        const json = JSON.stringify(list);
+        localStorage.setItem(key, json);
+        if (window.cloudSave) window.cloudSave(key, json);
         return true;
     } catch (error) {
         console.error(error);
@@ -101,6 +92,8 @@ function saveList(key, list) {
         return false;
     }
 }
+
+
 
 function makeId() {
     return (window.crypto && typeof window.crypto.randomUUID === "function")
@@ -307,7 +300,18 @@ function getCurrentWebsiteMembers() {
     return memberLists[currentWebsite] || [];
 }
 
+// Re-read everything from this browser's storage (used after the cloud sync)
+function reloadFromStorage() {
+    records = loadList("masterList");
 
+    websites.forEach(site => {
+        memberLists[site] = loadList(site + "Members");
+    });
+
+    displayRecords();
+    displayWebsiteRecords();
+    updateDashboard();
+}
 
 // =============================================
 // 4. PAGE NAVIGATION
