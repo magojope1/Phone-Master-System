@@ -1,9 +1,11 @@
 // =============================================
-// PHONE MASTER SYSTEM - CLEANED SCRIPT
-// Replaces your old script.js completely.
+// PHONE MASTER SYSTEM - script.js
+// Login, shared data and the Activity Log are handled by
+// firebase-sync.js (the log is written automatically there).
 // =============================================
 
 const $ = id => document.getElementById(id);
+
 
 // =============================================
 // 1. LOGIN (handled by Firebase - see firebase-sync.js)
@@ -13,6 +15,8 @@ const loginForm = $("loginForm");
 const loginPage = $("loginPage");
 const appContainer = document.querySelector(".app-container");
 const loginError = $("loginError");
+const loginUserInput = $("loginUsername");
+const loginPassInput = $("loginPassword");
 
 function showLogin() {
     if (loginPage) loginPage.style.display = "flex";
@@ -24,39 +28,49 @@ function showApp() {
     if (appContainer) appContainer.style.display = "block";
 }
 
+// Show the password box only for admin usernames
+function syncPasswordBox() {
+    if (!loginPassInput || !loginUserInput) return;
+
+    const needsPassword = !!(
+        window.cloud && window.cloud.isAdminName(loginUserInput.value)
+    );
+
+    loginPassInput.style.display = needsPassword ? "" : "none";
+    if (!needsPassword) loginPassInput.value = "";
+}
+
+if (loginUserInput) {
+    loginUserInput.addEventListener("input", syncPasswordBox);
+    loginUserInput.addEventListener("change", syncPasswordBox);
+}
+
 if (loginForm) {
     loginForm.addEventListener("submit", async function (event) {
         event.preventDefault();
 
         if (!window.cloud) {
-            if (loginError) loginError.textContent = "Still connecting... please try again in a moment.";
+            if (loginError) {
+                loginError.textContent =
+                    "Still connecting... please try again in a moment.";
+            }
             return;
         }
 
-        const username = ($("loginUsername")?.value || "").trim();
-        const password = $("loginPassword")?.value || "";
+        const username = (loginUserInput?.value || "").trim();
+        const password = loginPassInput?.value || "";
 
         if (loginError) loginError.textContent = "Signing in...";
 
-        const result = await window.cloud.login(username, password);
-        if (!result.ok && loginError) loginError.textContent = result.message;
+        try {
+            const result = await window.cloud.login(username, password);
+            if (!result.ok && loginError) loginError.textContent = result.message;
+        } catch (error) {
+            console.error(error);
+            if (loginError) loginError.textContent = "Login failed. Please try again.";
+        }
     });
 }
-
-// Show the password box only for admin usernames
-const loginUserInput = $("loginUsername");
-const loginPassInput = $("loginPassword");
-
-function syncPasswordBox() {
-    if (!loginPassInput) return;
-    const needsPassword = !!(window.cloud && window.cloud.isAdminName(loginUserInput.value));
-    loginPassInput.style.display = needsPassword ? "" : "none";
-    if (!needsPassword) loginPassInput.value = "";
-}
-
-if (loginUserInput) loginUserInput.addEventListener("input", syncPasswordBox);
-
-
 
 // Called by firebase-sync.js after login and after the data is loaded
 function enterApp() {
@@ -78,6 +92,7 @@ async function logout() {
 
     showLogin();
     if (loginForm) loginForm.reset();
+    syncPasswordBox();
     if (loginError) loginError.textContent = "";
 }
 
@@ -86,6 +101,7 @@ function checkLogin() {
     if (appContainer && appContainer.style.display === "block") return;
     showLogin();
 }
+
 
 // =============================================
 // 2. HELPERS (storage, ids, messages)
@@ -100,6 +116,7 @@ function loadList(key) {
         return [];
     }
 }
+
 function saveList(key, list) {
     try {
         const json = JSON.stringify(list);
@@ -112,7 +129,6 @@ function saveList(key, list) {
         return false;
     }
 }
-
 
 function makeId() {
     return (window.crypto && typeof window.crypto.randomUUID === "function")
@@ -152,55 +168,6 @@ function showToast(message) {
     toast._timer = setTimeout(() => { toast.style.opacity = "0"; }, 2200);
 }
 
-// ---------- ACTIVITY LOG HELPERS ----------
-const FIELD_LABELS = {
-    name: "Full Name",
-    ExpatName: "Expat Name",
-    date: "Date",
-    AccountNumber: "Account Number",
-    Website: "Website",
-    Reason: "Reason / Remarks",
-    Banksite: "Bank"
-};
-
-function describeChanges(before, after) {
-    const changes = [];
-
-    Object.keys(FIELD_LABELS).forEach(key => {
-        const oldValue = String((before && before[key]) ?? "").trim();
-        const newValue = String((after && after[key]) ?? "").trim();
-
-        if (oldValue !== newValue) {
-            changes.push(FIELD_LABELS[key] + ': "' + oldValue + '" → "' + newValue + '"');
-        }
-    });
-
-    return changes.join("; ");
-}
-
-function recordLabel(record) {
-    return (record.name || "") + " (" + (record.AccountNumber || "") + ")";
-}
-
-
-// =============================================
-// ACTIVITY LOG HELPER
-// =============================================
-
-function logActivity(action, website, target, details) {
-    if (typeof window.cloudLog !== "function") {
-        console.error("Activity Log is not connected to Firebase.");
-        return;
-    }
-
-    window.cloudLog({
-        action: action,
-        website: website || "",
-        target: target || "",
-        details: details || ""
-    });
-}
-
 
 // =============================================
 // 3. DATA
@@ -210,7 +177,7 @@ const websites = [
     "MPOSPORT", "QQDEWA", "QQSLOT", "MPO222", "UFO", "MPO777",
     "BRANI777", "MPOFUN", "INDOSLOT", "QQ998", "MPO888", "88PULSA",
     "NEKATWIN", "MACANTOGEL", "SEPUHPLAY", "PERKISWIN", "MPOFAFA",
-    "MASTERPOKER", "99DEWA", "UGRAJA" 
+    "MASTERPOKER", "99DEWA", "UGRAJA"
 ];
 
 let currentWebsite = "";
@@ -220,25 +187,14 @@ let editingMemberId = null;
 let records = loadList("masterList");
 
 
- // =============================================
- // PRELOADED MEMBER RECORDS - FIXED
- // =============================================
+// =============================================
+// PRELOADED MEMBER RECORDS
+// =============================================
 
 const initialMemberRecords = {
-
-  
-MPOSPORT: [
-        
-],
-    QQDEWA: [
-         
-        // Add QQDEWA records here
-    ],
-
-    QQSLOT: [
-        // Add QQSLOT records here
-    ],
-
+    MPOSPORT: [],
+    QQDEWA: [],
+    QQSLOT: [],
     MPO222: [],
     UFO: [],
     MPO777: [],
@@ -255,7 +211,7 @@ MPOSPORT: [
     MPOFAFA: [],
     MASTERPOKER: [],
     "99DEWA": [],
-    "UGRAJA": []
+    UGRAJA: []
 };
 
 
@@ -266,54 +222,45 @@ MPOSPORT: [
 const memberLists = {};
 
 websites.forEach(site => {
-
     const storageKey = site + "Members";
     const markerKey = site + "Members_codeSeed_v2";
     let list = [];
 
     // Load existing records
     if (localStorage.getItem(storageKey) !== null) {
-
         list = loadList(storageKey);
-
     } else if (
         site === "MPOSPORT" &&
         localStorage.getItem("mposportMembers") !== null
     ) {
-
         list = loadList("mposportMembers");
-
     }
 
     // Remember which code records were already imported
     let importedIds = [];
 
     try {
-        importedIds = JSON.parse(
-            localStorage.getItem(markerKey) || "[]"
-        );
+        importedIds = JSON.parse(localStorage.getItem(markerKey) || "[]");
     } catch (error) {
         importedIds = [];
     }
 
-    if (!Array.isArray(importedIds)) {
-        importedIds = [];
-    }
+    if (!Array.isArray(importedIds)) importedIds = [];
 
     // Import new records from JavaScript
     const codeRecords = initialMemberRecords[site] || [];
 
-    codeRecords.forEach((member, index) => {
-
-       const seedId = "code-" + site + "-" + member.Banksite + "-" + member.AccountNumber;
+    codeRecords.forEach(member => {
+        const seedId =
+            "code-" + site + "-" + member.Banksite + "-" + member.AccountNumber;
 
         if (importedIds.includes(seedId)) {
-    const saved = list.find(item => item.id === seedId);
-    if (saved && member.StickerNo && !saved.StickerNo) {
-        saved.StickerNo = member.StickerNo;
-    }
-    return;
-}
+            const saved = list.find(item => item.id === seedId);
+            if (saved && member.StickerNo && !saved.StickerNo) {
+                saved.StickerNo = member.StickerNo;
+            }
+            return;
+        }
 
         // Avoid importing an existing identical record
         const alreadyExists = list.some(existing =>
@@ -325,31 +272,18 @@ websites.forEach(site => {
         );
 
         if (!alreadyExists) {
-
-            list.push({
-                ...member,
-                id: seedId,
-                Website: site
-            });
-
+            list.push({ ...member, id: seedId, Website: site });
         }
 
         importedIds.push(seedId);
-
     });
 
     // Save merged records
     if (saveList(storageKey, list)) {
-
-        localStorage.setItem(
-            markerKey,
-            JSON.stringify(importedIds)
-        );
-
+        localStorage.setItem(markerKey, JSON.stringify(importedIds));
     }
 
     memberLists[site] = list;
-
 });
 
 
@@ -381,6 +315,7 @@ function reloadFromStorage() {
     displayWebsiteRecords();
     updateDashboard();
 }
+
 
 // =============================================
 // 4. PAGE NAVIGATION
@@ -420,14 +355,14 @@ function updateDashboard() {
     const totalElement = $("total");
 
     const totalMembers = websites.reduce(
-        (sum, site) => sum + memberLists[site].length, 0
+        (sum, site) => sum + (memberLists[site] ? memberLists[site].length : 0), 0
     );
 
     if (totalElement) totalElement.textContent = totalMembers;
 
     websites.forEach(site => {
         const element = $(site);
-        if (element) element.textContent = memberLists[site].length;
+        if (element) element.textContent = memberLists[site] ? memberLists[site].length : 0;
     });
 }
 
@@ -479,7 +414,7 @@ function displayRecords() {
 
     if (filtered.length === 0) {
         recordTable.innerHTML =
-            '<tr><td colspan="8">No records found.</td></tr>';
+            '<tr><td colspan="9">No records found.</td></tr>';
         updateDashboard();
         return;
     }
@@ -534,12 +469,12 @@ if (recordForm) {
             Banksite: ($("Banksite")?.value || "").trim()
         };
 
+        // Expat Name and Reason are optional
         if (
             !record.name ||
             !record.date ||
             !record.AccountNumber ||
             !record.Website ||
-            
             !record.Banksite
         ) {
             alert("Please complete all required fields.");
@@ -566,15 +501,6 @@ if (recordForm) {
             records = backup;
             return;
         }
-
-        logActivity(
-    editId ? "EDIT RECORD" : "ADD RECORD",
-    record.Website,
-    record.name + " (" + record.AccountNumber + ")",
-    (editId ? "Updated" : "Added") +
-    " record. Bank: " + record.Banksite +
-    ". Reason: " + record.Reason
-);
 
         resetRecordForm();
         displayRecords();
@@ -614,8 +540,7 @@ function editRecord(id) {
 
 function deleteRecord(id) {
     if (!confirm("Are you sure you want to delete this record?")) return;
-    
-    const removed = records.find(record => String(record.id) === String(id));
+
     const original = records;
     records = records.filter(record => String(record.id) !== String(id));
 
@@ -628,19 +553,6 @@ function deleteRecord(id) {
         records = original;
         return;
     }
-
-    const deletedRecord = original.find(
-    record => String(record.id) === String(id)
-);
-
-if (deletedRecord) {
-    logActivity(
-        "DELETE RECORD",
-        deletedRecord.Website,
-        deletedRecord.name + " (" + deletedRecord.AccountNumber + ")",
-        "Record deleted."
-    );
-}
 
     displayRecords();
     displayWebsiteRecords();
@@ -685,7 +597,6 @@ function openWebsite(website) {
     displayWebsiteRecords();
 }
 
-
 function displayWebsiteRecords() {
     const table = $("websiteRecordTable");
     if (!table) return;
@@ -695,7 +606,7 @@ function displayWebsiteRecords() {
 
     const filtered = siteRecords.filter(record =>
         [
-            record.stickerNo,
+            record.StickerNo,
             record.name,
             record.AccountNumber,
             record.Banksite,
@@ -737,7 +648,6 @@ function displayWebsiteRecords() {
     });
 }
 
-
 // ADD or UPDATE a member (same form for both)
 if (websiteMemberForm) {
     websiteMemberForm.addEventListener("submit", function (event) {
@@ -769,12 +679,11 @@ if (websiteMemberForm) {
 
         const list = memberLists[currentWebsite];
 
-        // UPDATE EXISTING MEMBER
         if (editingMemberId) {
+            // UPDATE the existing member
             const member = list.find(
                 item => String(item.id) === String(editingMemberId)
             );
-
 
             if (!member) {
                 alert("Member not found.");
@@ -782,29 +691,17 @@ if (websiteMemberForm) {
                 return;
             }
 
-            const newMember = {
-                id: makeId(),
-                ...data,
-                Website: currentWebsite
-            };
-
-            list.push(newMember);
+            const original = { ...member };
+            Object.assign(member, data);
 
             if (!saveWebsiteMembers(currentWebsite)) {
-                list.pop();
+                Object.assign(member, original);
                 return;
             }
 
-            logActivity(
-                "ADD MEMBER",
-                currentWebsite,
-                recordLabel(newMember),
-                "Added member. Bank: " + data.Banksite
-            );
-
-            showToast(currentWebsite + " member added");
-            
+            showToast("Member updated");
         } else {
+            // ADD a new member
             list.push({ id: makeId(), ...data, Website: currentWebsite });
 
             if (!saveWebsiteMembers(currentWebsite)) {
@@ -834,7 +731,7 @@ function editWebsiteMember(id) {
 
     editingMemberId = member.id;
 
-    $("memberStickernumber").value = member.stickerNo || "";
+    $("memberStickernumber").value = member.StickerNo || "";
     $("memberFullName").value = member.name || "";
     $("memberAccountNumber").value = member.AccountNumber || "";
     $("memberBank").value = member.Banksite || "";
@@ -866,19 +763,6 @@ function deleteWebsiteMember(id) {
         return;
     }
 
-    const deletedMember = original.find(
-    member => String(member.id) === String(id)
-    );
-
-    if (deletedMember) {
-    logActivity(
-        "DELETE MEMBER",
-        currentWebsite,
-        recordLabel(deletedMember),
-        "Deleted member. Bank: " + (deletedMember.Banksite || "")
-    );
-}
-
     if (String(editingMemberId) === String(id)) resetMemberForm();
 
     displayWebsiteRecords();
@@ -902,6 +786,15 @@ function exportBackup() {
         data[site + "Members"] = memberLists[site];
     });
 
+    // DEPOSIT / WITHDRAW additions, edits and deletions (from bank-boxes.js)
+    try {
+        data.bankBoxOverrides_v1 = JSON.parse(
+            localStorage.getItem("bankBoxOverrides_v1") || "{}"
+        );
+    } catch (error) {
+        data.bankBoxOverrides_v1 = {};
+    }
+
     const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: "application/json"
     });
@@ -916,7 +809,7 @@ function exportBackup() {
     showToast("Backup downloaded");
 }
 
-// Adds an "Export Backup" button next to Logout (no HTML change needed)
+// Adds a "Backup" button next to Logout (no HTML change needed)
 (function addBackupButton() {
     const nav = document.querySelector("header.topbar nav");
     const logoutButton = document.querySelector(".logout-btn");
@@ -933,38 +826,7 @@ function exportBackup() {
 
 
 // =============================================
-// 9. SHOW / HIDE PASSWORD
-// =============================================
-
-const passwordInput = $("loginPassword");
-const togglePassword = $("togglePassword");
-const eyeIcon = $("eyeIcon");
-
-const EYE_OPEN = `
-    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
-    <circle cx="12" cy="12" r="3"/>`;
-
-const EYE_CLOSED = `
-    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.06-5.94"/>
-    <path d="M9.88 9.88a3 3 0 0 0 4.24 4.24"/>
-    <path d="M3 3l18 18"/>`;
-
-if (passwordInput && togglePassword && eyeIcon) {
-    togglePassword.addEventListener("click", function () {
-        const hidden = passwordInput.type === "password";
-
-        passwordInput.type = hidden ? "text" : "password";
-        eyeIcon.innerHTML = hidden ? EYE_CLOSED : EYE_OPEN;
-        togglePassword.setAttribute(
-            "aria-label",
-            hidden ? "Hide password" : "Show password"
-        );
-    });
-}
-
-
-// =============================================
-// 10. START
+// 9. START
 // =============================================
 
 updateDashboard();
@@ -973,8 +835,9 @@ window.addEventListener("DOMContentLoaded", checkLogin);
 
 
 // =============================================
-// 11. BULK ADD RECORDS (Website List page)
+// 10. BULK ADD RECORDS (Website List page)
 //     Bank, Account Name, Account Number
+//     (optional on one line: Expat Name, Reason)
 // =============================================
 
 (function () {
@@ -986,9 +849,16 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     const text = $("bulkText");
     const info = $("bulkInfo");
 
+    // Reuse the website list from the single-record form
     site.innerHTML = $("Website").innerHTML;
+
+    // Today's date in local time (yyyy-mm-dd)
     dateIn.value = new Date().toLocaleDateString("en-CA");
 
+    // Reads either layout:
+    //  - stacked: Bank / Name / Number on 3 lines (every 3 lines = 1 record)
+    //  - one line per record, separated by Tab, | or comma:
+    //    Bank, Name, Account Number, [Expat Name], [Reason]
     function parseInput(raw) {
         const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const good = [];
@@ -1013,8 +883,8 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             lines.forEach((line, i) => {
                 const parts = (
                     line.includes("\t") ? line.split("\t") :
-                    line.includes("|") ? line.split("|") :
-                    line.split(",")
+                    line.includes("|")  ? line.split("|")  :
+                                          line.split(",")
                 ).map(p => p.trim());
 
                 const [Banksite, name, AccountNumber, ExpatName = "", ...rest] = parts;
@@ -1032,13 +902,15 @@ window.addEventListener("DOMContentLoaded", checkLogin);
         return { good, bad };
     }
 
+    function exists(accountNumber) {
+        return records.some(record =>
+            record.Website === site.value &&
+            String(record.AccountNumber) === String(accountNumber)
+        );
+    }
+
     function countExisting(list) {
-        return list.filter(item =>
-            records.some(record =>
-                record.Website === site.value &&
-                String(record.AccountNumber) === String(item.AccountNumber)
-            )
-        ).length;
+        return list.filter(item => exists(item.AccountNumber)).length;
     }
 
     function updateInfo() {
@@ -1052,9 +924,11 @@ window.addEventListener("DOMContentLoaded", checkLogin);
         const dupes = site.value ? countExisting(good) : 0;
 
         let message = good.length + " record(s) ready";
-
-        if (dupes) message += " | " + dupes + " already exist";
-        if (bad.length) message += " | Check " + bad.join(", ");
+        if (dupes) message += " | " + dupes + " already in " + site.value + " (will be skipped)";
+        if (bad.length) {
+            message += " | Check " + bad.join(", ") +
+                       " (needs bank, name, account number)";
+        }
 
         info.textContent = message;
         info.classList.toggle("warn", bad.length > 0 || dupes > 0);
@@ -1071,40 +945,39 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     form.addEventListener("submit", function (event) {
         event.preventDefault();
 
-        const { good, bad } = parseInput(text.value);
-
         if (!site.value) {
             alert("Please select a website.");
             return;
         }
 
+        const { good, bad } = parseInput(text.value);
+
         if (bad.length) {
-            alert("Please check: " + bad.join(", "));
+            alert(
+                "Please check: " + bad.join(", ") +
+                "\nEach record needs: Bank, Account Name, Account Number."
+            );
             return;
         }
 
-        if (!good.length) {
+        if (good.length === 0) {
             alert("Nothing to add.");
             return;
         }
 
         const dupes = countExisting(good);
-
-        if (!confirm(
-            "Add " + good.length + " records to " + site.value +
-            "?\n" + dupes + " possible duplicate(s) are included."
-        )) return;
+        let message = "Add " + good.length + " record(s) to " + site.value + "?";
+        if (dupes) {
+            message += "\n\n" + dupes + " already exist for this website and will be skipped.";
+        }
+        if (!confirm(message)) return;
 
         const backup = records.slice();
         let added = 0;
 
         good.forEach(item => {
-            const duplicate = records.some(record =>
-                record.Website === site.value &&
-                String(record.AccountNumber) === String(item.AccountNumber)
-            );
-
-            if (duplicate) return;
+            // also skips duplicates inside the pasted list itself
+            if (exists(item.AccountNumber)) return;
 
             records.push({
                 id: makeId(),
@@ -1120,7 +993,7 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             added++;
         });
 
-        if (!added) {
+        if (added === 0) {
             alert("All records already exist.");
             return;
         }
@@ -1129,13 +1002,6 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             records = backup;
             return;
         }
-
-        logActivity(
-            "BULK ADD RECORDS",
-            site.value,
-            added + " records",
-            added + " records added successfully."
-        );
 
         text.value = "";
         updateInfo();
@@ -1147,8 +1013,9 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     });
 })();
 
+
 // =============================================
-// 12. BULK ADD ACCOUNTS -> DEPOSIT / WITHDRAW boxes
+// 11. BULK ADD ACCOUNTS -> DEPOSIT / WITHDRAW boxes
 //     (Bank, Account Name, Account Number only)
 // =============================================
 
@@ -1161,7 +1028,7 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     const info = $("memberBulkInfo");
 
     // Reads either layout:
-    //  - stacked: Bank / Name / Number on 3 separate lines (every 3 lines = 1 account)
+    //  - stacked: Bank / Name / Number on 3 lines (every 3 lines = 1 account)
     //  - one line per account, separated by Tab, | or comma
     function parseInput(raw) {
         const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1180,14 +1047,16 @@ window.addEventListener("DOMContentLoaded", checkLogin);
                     bad.push("account " + (i / 3 + 1));
                     continue;
                 }
+
                 good.push({ Banksite, name, AccountNumber });
             }
         } else {
             lines.forEach((line, i) => {
-                const parts = (line.includes("\t") ? line.split("\t")
-                            : line.includes("|")  ? line.split("|")
-                            :                       line.split(","))
-                              .map(p => p.trim());
+                const parts = (
+                    line.includes("\t") ? line.split("\t") :
+                    line.includes("|")  ? line.split("|")  :
+                                          line.split(",")
+                ).map(p => p.trim());
 
                 const [Banksite, name, AccountNumber] = parts;
 
@@ -1195,6 +1064,7 @@ window.addEventListener("DOMContentLoaded", checkLogin);
                     bad.push("line " + (i + 1));
                     return;
                 }
+
                 good.push({ Banksite, name, AccountNumber });
             });
         }
@@ -1222,7 +1092,10 @@ window.addEventListener("DOMContentLoaded", checkLogin);
 
         let message = good.length + " account(s) ready";
         if (dupes) message += " | " + dupes + " already in " + currentWebsite + " (will be skipped)";
-        if (bad.length) message += " | Check " + bad.join(", ") + " (needs bank, name, account number)";
+        if (bad.length) {
+            message += " | Check " + bad.join(", ") +
+                       " (needs bank, name, account number)";
+        }
 
         info.textContent = message;
         info.classList.toggle("warn", bad.length > 0 || dupes > 0);
@@ -1273,30 +1146,31 @@ window.addEventListener("DOMContentLoaded", checkLogin);
                       currentWebsite + " - " + typeSelect.value + "?";
         if (dupes) message += "\n\n" + dupes + " already exist and will be skipped.";
         if (!confirm(message)) return;
-         
+
         const result = window.bankBoxes.addMany(
-    currentWebsite,
-    typeSelect.value,
-    good
+            currentWebsite,
+            typeSelect.value,
+            good
         );
 
         if (result.failed) return;
 
-        if (result.added > 0) {
-            logActivity(
-                "BULK ADD ACCOUNTS",
-                currentWebsite,
-                result.added + " accounts",
-                "Added " + result.added + " accounts to " +
-                typeSelect.value +
-                (result.skipped ? ". Skipped: " + result.skipped : "")
-            );
-            }
-        
+        text.value = "";
+        updateInfo();
+
+        showToast(
+            result.added + " added to " + typeSelect.value +
+            (result.skipped ? " (" + result.skipped + " skipped, already exist)" : "")
+        );
     });
 })();
 
-// Make sure the Activity Log is a top-level page (not inside another page)
+
+// =============================================
+// 12. Make sure the Activity Log is a top-level page
+//     (not nested inside another page)
+// =============================================
+
 (function () {
     const page = document.getElementById("activityLog");
     const footer = document.querySelector(".app-container .footer");
