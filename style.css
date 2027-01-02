@@ -2423,3 +2423,54 @@ body::before {
 #memberBulkText::placeholder {
     color: #94a3b8;
 }
+
+/* ==========================================
+   ACTIVITY LOG
+========================================== */
+
+.log-filters {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.log-filters select {
+    max-width: 200px;
+}
+
+.log-filters input {
+    max-width: 350px;
+}
+
+#logTable {
+    min-width: 900px;
+}
+
+#logTable td {
+    vertical-align: top;
+}
+
+#logTable td.log-details {
+    white-space: normal;
+    max-width: 420px;
+    word-break: break-word;
+}
+
+.log-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.log-add    { background: rgba(0, 200, 83, .18);  color: #3dff7f; border-color: #00c853; }
+.log-edit   { background: rgba(255, 183, 77, .15); color: #ffb74d; border-color: #ffb74d; }
+.log-delete { background: rgba(255, 82, 82, .15);  color: #ff6b6b; border-color: #ff5252; }
+
+.log-filters .delete-btn {
+    margin-left: auto;
+}

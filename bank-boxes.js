@@ -220,8 +220,38 @@
     // only one row is edited at a time
     let editing = null;   // { type, id }
 
+        // ---------- activity log helpers ----------
+    function findAccount(id) {
+        const site = currentSite();
+        for (const type of TYPES) {
+            const hit = currentRows(site, type).find(item => item.id === id);
+            if (hit) return { type, rec: hit.rec };
+        }
+        return null;
+    }
+
+    function accountLabel(rec) {
+        return (rec.name || "") + " (" + (rec.Banksite || "") + " " + (rec.AccountNumber || "") + ")";
+    }
+
+    function diffAccount(before, after) {
+        const changes = [];
+        COLUMNS.forEach(([label, key]) => {
+            const a = String(before[key] ?? "").trim();
+            const b = String(after[key] ?? "").trim();
+            if (a !== b) changes.push(label + ': "' + a + '" → "' + b + '"');
+        });
+        return changes.join("; ");
+    }
+
+    function logAccount(action, site, type, rec, details) {
+        if (typeof logActivity === "function") {
+            logActivity(action + " " + type, site, accountLabel(rec), details || "");
+        }
+    }
+
     // ---------- actions ----------
-    function saveEdit(id, row) {
+        function saveEdit(id, row) {
         const updated = {};
         row.querySelectorAll(".bank-edit-input").forEach(input => {
             updated[input.dataset.field] = input.value.trim();
@@ -234,29 +264,45 @@
             return;
         }
 
+        const found = findAccount(id);
         const backup = state.edits[id];
         state.edits[id] = updated;
         if (!saveState()) {
             if (backup === undefined) delete state.edits[id]; else state.edits[id] = backup;
             return;
         }
+
+        if (found) {
+            const changes = diffAccount(found.rec, updated);
+            if (changes) logAccount("EDIT", currentSite(), found.type, updated, changes);
+        }
+
         editing = null;
         renderBankBoxes();
     }
 
     function toggleStatus(id, current) {
         const next = String(current).toLowerCase() === "active" ? "Inactive" : "Active";
+        const found = findAccount(id);
         const backup = state.edits[id];
         state.edits[id] = Object.assign({}, backup, { status: next });
         if (!saveState()) {
             if (backup === undefined) delete state.edits[id]; else state.edits[id] = backup;
             return;
         }
+
+        if (found) {
+            logAccount("STATUS", currentSite(), found.type, found.rec,
+                'Status: "' + (current || "Not set") + '" → "' + next + '"');
+        }
+
         renderBankBoxes();
     }
 
     function deleteAccount(id) {
         if (!confirm("Are you sure you want to delete this account?")) return;
+
+        const found = findAccount(id);
         const addedIndex = state.added.findIndex(a => a.id === id);
         if (addedIndex !== -1) {
             const [removed] = state.added.splice(addedIndex, 1);
@@ -265,6 +311,9 @@
             state.deleted.push(id);
             if (!saveState()) { state.deleted.pop(); return; }
         }
+
+        if (found) logAccount("DELETE", currentSite(), found.type, found.rec, "");
+
         if (editing && editing.id === id) editing = null;
         renderBankBoxes();
     }
@@ -451,6 +500,7 @@
 
         state.added.push({ id, site, type, rec });
         if (!saveState()) { state.added.pop(); return; }
+        logAccount("ADD", site, type, rec, "");
 
         memberForm.reset();
         const search = document.getElementById("websiteSearch");
@@ -577,6 +627,13 @@
                 state.added.length = startLength;   // undo if saving failed
                 return { added: 0, skipped, failed: true };
             }
+
+            if (added && typeof logActivity === "function") {
+    const names = state.added.slice(startLength).slice(0, 10)
+        .map(a => a.rec.name + " (" + a.rec.AccountNumber + ")").join(", ");
+    logActivity("BULK ADD " + type, site, added + " accounts",
+        names + (added > 10 ? " ..." : ""));
+}
 
             editing = null;
             renderBankBoxes();

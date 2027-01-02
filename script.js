@@ -43,12 +43,32 @@ if (loginForm) {
     });
 }
 
+// Show the password box only for admin usernames
+const loginUserInput = $("loginUsername");
+const loginPassInput = $("loginPassword");
+
+function syncPasswordBox() {
+    if (!loginPassInput) return;
+    const needsPassword = !!(window.cloud && window.cloud.isAdminName(loginUserInput.value));
+    loginPassInput.style.display = needsPassword ? "" : "none";
+    if (!needsPassword) loginPassInput.value = "";
+}
+
+if (loginUserInput) loginUserInput.addEventListener("input", syncPasswordBox);
+
+
+
 // Called by firebase-sync.js after login and after the data is loaded
 function enterApp() {
     if (loginError) loginError.textContent = "";
     showApp();
-    reloadFromStorage();
     showPage("home");
+
+    try {
+        reloadFromStorage();
+    } catch (error) {
+        console.error("reloadFromStorage failed:", error);
+    }
 }
 
 async function logout() {
@@ -94,7 +114,6 @@ function saveList(key, list) {
 }
 
 
-
 function makeId() {
     return (window.crypto && typeof window.crypto.randomUUID === "function")
         ? window.crypto.randomUUID()
@@ -133,6 +152,55 @@ function showToast(message) {
     toast._timer = setTimeout(() => { toast.style.opacity = "0"; }, 2200);
 }
 
+// ---------- ACTIVITY LOG HELPERS ----------
+const FIELD_LABELS = {
+    name: "Full Name",
+    ExpatName: "Expat Name",
+    date: "Date",
+    AccountNumber: "Account Number",
+    Website: "Website",
+    Reason: "Reason / Remarks",
+    Banksite: "Bank"
+};
+
+function describeChanges(before, after) {
+    const changes = [];
+
+    Object.keys(FIELD_LABELS).forEach(key => {
+        const oldValue = String((before && before[key]) ?? "").trim();
+        const newValue = String((after && after[key]) ?? "").trim();
+
+        if (oldValue !== newValue) {
+            changes.push(FIELD_LABELS[key] + ': "' + oldValue + '" → "' + newValue + '"');
+        }
+    });
+
+    return changes.join("; ");
+}
+
+function recordLabel(record) {
+    return (record.name || "") + " (" + (record.AccountNumber || "") + ")";
+}
+
+
+// =============================================
+// ACTIVITY LOG HELPER
+// =============================================
+
+function logActivity(action, website, target, details) {
+    if (typeof window.cloudLog !== "function") {
+        console.error("Activity Log is not connected to Firebase.");
+        return;
+    }
+
+    window.cloudLog({
+        action: action,
+        website: website || "",
+        target: target || "",
+        details: details || ""
+    });
+}
+
 
 // =============================================
 // 3. DATA
@@ -142,7 +210,7 @@ const websites = [
     "MPOSPORT", "QQDEWA", "QQSLOT", "MPO222", "UFO", "MPO777",
     "BRANI777", "MPOFUN", "INDOSLOT", "QQ998", "MPO888", "88PULSA",
     "NEKATWIN", "MACANTOGEL", "SEPUHPLAY", "PERKISWIN", "MPOFAFA",
-    "MASTERPOKER", "99DEWA"
+    "MASTERPOKER", "99DEWA", "UGRAJA" 
 ];
 
 let currentWebsite = "";
@@ -186,7 +254,8 @@ MPOSPORT: [
     PERKISWIN: [],
     MPOFAFA: [],
     MASTERPOKER: [],
-    "99DEWA": []
+    "99DEWA": [],
+    "UGRAJA": []
 };
 
 
@@ -498,6 +567,15 @@ if (recordForm) {
             return;
         }
 
+        logActivity(
+    editId ? "EDIT RECORD" : "ADD RECORD",
+    record.Website,
+    record.name + " (" + record.AccountNumber + ")",
+    (editId ? "Updated" : "Added") +
+    " record. Bank: " + record.Banksite +
+    ". Reason: " + record.Reason
+);
+
         resetRecordForm();
         displayRecords();
         displayWebsiteRecords();
@@ -536,7 +614,8 @@ function editRecord(id) {
 
 function deleteRecord(id) {
     if (!confirm("Are you sure you want to delete this record?")) return;
-
+    
+    const removed = records.find(record => String(record.id) === String(id));
     const original = records;
     records = records.filter(record => String(record.id) !== String(id));
 
@@ -549,6 +628,19 @@ function deleteRecord(id) {
         records = original;
         return;
     }
+
+    const deletedRecord = original.find(
+    record => String(record.id) === String(id)
+);
+
+if (deletedRecord) {
+    logActivity(
+        "DELETE RECORD",
+        deletedRecord.Website,
+        deletedRecord.name + " (" + deletedRecord.AccountNumber + ")",
+        "Record deleted."
+    );
+}
 
     displayRecords();
     displayWebsiteRecords();
@@ -645,6 +737,7 @@ function displayWebsiteRecords() {
     });
 }
 
+
 // ADD or UPDATE a member (same form for both)
 if (websiteMemberForm) {
     websiteMemberForm.addEventListener("submit", function (event) {
@@ -663,18 +756,25 @@ if (websiteMemberForm) {
             PhoneNumber: $("memberPhone").value.trim()
         };
 
-        if (!data.name || !data.AccountNumber ||
-    !data.StickerNo || !data.Banksite || !data.PhoneNumber) {
-    alert("Please complete all member details.");
-    return;
-}
+        if (
+            !data.name ||
+            !data.AccountNumber ||
+            !data.StickerNo ||
+            !data.Banksite ||
+            !data.PhoneNumber
+        ) {
+            alert("Please complete all member details.");
+            return;
+        }
 
         const list = memberLists[currentWebsite];
 
+        // UPDATE EXISTING MEMBER
         if (editingMemberId) {
             const member = list.find(
                 item => String(item.id) === String(editingMemberId)
             );
+
 
             if (!member) {
                 alert("Member not found.");
@@ -682,15 +782,28 @@ if (websiteMemberForm) {
                 return;
             }
 
-            const original = { ...member };
-            Object.assign(member, data);
+            const newMember = {
+                id: makeId(),
+                ...data,
+                Website: currentWebsite
+            };
+
+            list.push(newMember);
 
             if (!saveWebsiteMembers(currentWebsite)) {
-                Object.assign(member, original);
+                list.pop();
                 return;
             }
 
-            showToast("Member updated");
+            logActivity(
+                "ADD MEMBER",
+                currentWebsite,
+                recordLabel(newMember),
+                "Added member. Bank: " + data.Banksite
+            );
+
+            showToast(currentWebsite + " member added");
+            
         } else {
             list.push({ id: makeId(), ...data, Website: currentWebsite });
 
@@ -752,6 +865,19 @@ function deleteWebsiteMember(id) {
         memberLists[currentWebsite] = original;
         return;
     }
+
+    const deletedMember = original.find(
+    member => String(member.id) === String(id)
+    );
+
+    if (deletedMember) {
+    logActivity(
+        "DELETE MEMBER",
+        currentWebsite,
+        recordLabel(deletedMember),
+        "Deleted member. Bank: " + (deletedMember.Banksite || "")
+    );
+}
 
     if (String(editingMemberId) === String(id)) resetMemberForm();
 
@@ -845,6 +971,7 @@ updateDashboard();
 displayRecords();
 window.addEventListener("DOMContentLoaded", checkLogin);
 
+
 // =============================================
 // 11. BULK ADD RECORDS (Website List page)
 //     Bank, Account Name, Account Number
@@ -854,21 +981,14 @@ window.addEventListener("DOMContentLoaded", checkLogin);
     const form = $("bulkForm");
     if (!form) return;
 
-    const site   = $("bulkWebsite");
+    const site = $("bulkWebsite");
     const dateIn = $("bulkDate");
-    const text   = $("bulkText");
-    const info   = $("bulkInfo");
+    const text = $("bulkText");
+    const info = $("bulkInfo");
 
-    // Reuse the website list from the single-record form
     site.innerHTML = $("Website").innerHTML;
-
-    // Today's date in local time (yyyy-mm-dd)
     dateIn.value = new Date().toLocaleDateString("en-CA");
 
-    // Reads either layout:
-    //  - stacked: Bank / Name / Number on 3 separate lines (every 3 lines = 1 record)
-    //  - one line per record, separated by Tab, | or comma:
-    //    Bank, Name, Account Number, [Expat Name], [Reason]
     function parseInput(raw) {
         const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const good = [];
@@ -891,10 +1011,11 @@ window.addEventListener("DOMContentLoaded", checkLogin);
             }
         } else {
             lines.forEach((line, i) => {
-                const parts = (line.includes("\t") ? line.split("\t")
-                            : line.includes("|")  ? line.split("|")
-                            :                       line.split(","))
-                              .map(p => p.trim());
+                const parts = (
+                    line.includes("\t") ? line.split("\t") :
+                    line.includes("|") ? line.split("|") :
+                    line.split(",")
+                ).map(p => p.trim());
 
                 const [Banksite, name, AccountNumber, ExpatName = "", ...rest] = parts;
                 const Reason = rest.join(", ");
@@ -911,7 +1032,6 @@ window.addEventListener("DOMContentLoaded", checkLogin);
         return { good, bad };
     }
 
-    // Pasted records that already exist for the selected website
     function countExisting(list) {
         return list.filter(item =>
             records.some(record =>
@@ -921,7 +1041,6 @@ window.addEventListener("DOMContentLoaded", checkLogin);
         ).length;
     }
 
-    // Live counter
     function updateInfo() {
         if (!text.value.trim()) {
             info.textContent = "";
@@ -933,11 +1052,9 @@ window.addEventListener("DOMContentLoaded", checkLogin);
         const dupes = site.value ? countExisting(good) : 0;
 
         let message = good.length + " record(s) ready";
-        if (dupes) message += " | " + dupes + " already in " + site.value;
-        if (bad.length) {
-            message += " | Check " + bad.join(", ") +
-                       " (needs bank, name, account number)";
-        }
+
+        if (dupes) message += " | " + dupes + " already exist";
+        if (bad.length) message += " | Check " + bad.join(", ");
 
         info.textContent = message;
         info.classList.toggle("warn", bad.length > 0 || dupes > 0);
@@ -956,29 +1073,39 @@ window.addEventListener("DOMContentLoaded", checkLogin);
 
         const { good, bad } = parseInput(text.value);
 
-        if (bad.length) {
-            alert(
-                "Please check: " + bad.join(", ") +
-                "\nEach record needs: Bank, Account Name, Account Number."
-            );
+        if (!site.value) {
+            alert("Please select a website.");
             return;
         }
 
-        if (good.length === 0) {
+        if (bad.length) {
+            alert("Please check: " + bad.join(", "));
+            return;
+        }
+
+        if (!good.length) {
             alert("Nothing to add.");
             return;
         }
 
         const dupes = countExisting(good);
-        let message = "Add " + good.length + " record(s) to " + site.value + "?";
-        if (dupes) {
-            message += "\n\n" + dupes + " of them already exist for this website.";
-        }
-        if (!confirm(message)) return;
+
+        if (!confirm(
+            "Add " + good.length + " records to " + site.value +
+            "?\n" + dupes + " possible duplicate(s) are included."
+        )) return;
 
         const backup = records.slice();
+        let added = 0;
 
         good.forEach(item => {
+            const duplicate = records.some(record =>
+                record.Website === site.value &&
+                String(record.AccountNumber) === String(item.AccountNumber)
+            );
+
+            if (duplicate) return;
+
             records.push({
                 id: makeId(),
                 name: item.name,
@@ -989,18 +1116,34 @@ window.addEventListener("DOMContentLoaded", checkLogin);
                 Reason: item.Reason,
                 Banksite: item.Banksite
             });
+
+            added++;
         });
+
+        if (!added) {
+            alert("All records already exist.");
+            return;
+        }
 
         if (!saveData()) {
             records = backup;
             return;
         }
 
+        logActivity(
+            "BULK ADD RECORDS",
+            site.value,
+            added + " records",
+            added + " records added successfully."
+        );
+
         text.value = "";
         updateInfo();
         displayRecords();
         displayWebsiteRecords();
-        showToast(good.length + " records added to " + site.value);
+        updateDashboard();
+
+        showToast(added + " records added to " + site.value);
     });
 })();
 
@@ -1130,16 +1273,35 @@ window.addEventListener("DOMContentLoaded", checkLogin);
                       currentWebsite + " - " + typeSelect.value + "?";
         if (dupes) message += "\n\n" + dupes + " already exist and will be skipped.";
         if (!confirm(message)) return;
+         
+        const result = window.bankBoxes.addMany(
+    currentWebsite,
+    typeSelect.value,
+    good
+        );
 
-        const result = window.bankBoxes.addMany(currentWebsite, typeSelect.value, good);
         if (result.failed) return;
 
-        text.value = "";
-        updateInfo();
-
-        showToast(
-            result.added + " added to " + typeSelect.value +
-            (result.skipped ? " (" + result.skipped + " skipped, already exist)" : "")
-        );
+        if (result.added > 0) {
+            logActivity(
+                "BULK ADD ACCOUNTS",
+                currentWebsite,
+                result.added + " accounts",
+                "Added " + result.added + " accounts to " +
+                typeSelect.value +
+                (result.skipped ? ". Skipped: " + result.skipped : "")
+            );
+            }
+        
     });
+})();
+
+// Make sure the Activity Log is a top-level page (not inside another page)
+(function () {
+    const page = document.getElementById("activityLog");
+    const footer = document.querySelector(".app-container .footer");
+
+    if (page && footer && page.parentElement !== footer.parentElement) {
+        footer.parentElement.insertBefore(page, footer);
+    }
 })();
